@@ -6,6 +6,13 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.12.7] - 2026-11-29
+
+### Fixed
+- **Planner**: opened from a reminder late in the day, the timeline is
+  drawn at its end. It was kept at its end but drawn further down, its
+  end halfway up the screen, until it was touched.
+
 ## [2.12.6] - 2026-11-28
 
 ### Fixed

@@ -1,9 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_app/models/app_section.dart';
 import 'package:the_app/models/notification_target.dart';
 import 'package:the_app/models/planner_task.dart';
 import 'package:the_app/models/routine.dart';
+import 'package:the_app/pages/planner/timeline.dart';
 import 'package:the_app/providers/notification_target_provider.dart';
 import 'package:the_app/providers/planner_provider.dart';
 import 'package:the_app/providers/reminders_provider.dart';
@@ -77,6 +79,29 @@ void main() {
     expect(find.text('Dentist').hitTestable(), findsOneWidget,
         reason: 'late in the day, scrolled into view');
     expect(container.read(pendingTargetProvider), isNull, reason: 'done');
+  });
+
+  testWidgets(
+      'a block at the end of the day: the timeline opens at its end, drawn '
+      'there (its end was drawn halfway up the screen)', (tester) async {
+    await start(tester);
+    container.read(plannerProvider.notifier).addTask(today, 'Late',
+        start: 23 * 60, end: 24 * 60 - 1, reminds: [10]);
+    await tester.pump();
+    await tapNotification(tester, PlannerTarget(today, 23 * 60).payload);
+    final list = tester.state<ScrollableState>(find
+        .ancestor(
+            of: find.byWidgetPredicate(
+                (w) => w is PlannerTimeline && w.adds == 'a task'),
+            matching: find.byType(Scrollable))
+        .first);
+    final position = list.position;
+    expect(position.pixels, position.maxScrollExtent);
+    // Drawn where it's scrolled to: 10 back moves it exactly 10.
+    final at = tester.getRect(find.text('Late')).top;
+    position.jumpTo(position.pixels - 10);
+    await tester.pump();
+    expect(tester.getRect(find.text('Late')).top, closeTo(at + 10, 0.01));
   });
 
   testWidgets('from another page on top, back to the planner', (tester) async {

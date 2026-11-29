@@ -295,11 +295,18 @@ class _OpeningPosition extends ScrollPositionWithSingleContext {
   @override
   bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
     // Once, on its first layout: within the list from the start.
-    if (!_placed) {
-      _placed = true;
-      if (pixels > maxScrollExtent) correctPixels(maxScrollExtent);
+    final placing = !_placed;
+    _placed = true;
+    final accepted =
+        super.applyContentDimensions(minScrollExtent, maxScrollExtent);
+    if (placing && pixels > maxScrollExtent) {
+      correctPixels(maxScrollExtent);
+      // Laid out again at it: the rows were already placed for the
+      // offset asked for, and drawn there (the timeline's end halfway up
+      // the screen, opened from a late reminder).
+      return false;
     }
-    return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
+    return accepted;
   }
 }
 
