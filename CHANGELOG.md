@@ -6,6 +6,13 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.12.8] - 2026-11-30
+
+### Fixed
+- **Pip**: given a battery between 12:00 and 17:00, he gets up and sets
+  off on his adventure without his field jumping. Its trees start from
+  where they stand and catch up with his time out as he runs.
+
 ## [2.12.7] - 2026-11-29
 
 ### Fixed

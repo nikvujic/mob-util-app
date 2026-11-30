@@ -20,6 +20,10 @@ class _PipOutingsState {
   bool outPaused = false;
   double? treeRun;
 
+  /// Seen setting off, the trees started where they stood on his
+  /// field: catching up with [outRun] as he runs, not put there.
+  bool treesCatching = false;
+
   /// A level up seen: a flash over him for [levelFlashTime],
   /// with a buzz (no sound).
   double? levelFlash;
@@ -312,9 +316,27 @@ extension PipBrainOutings on PipBrain {
     final trees = _out.treeRun;
     if (target == null || run == null) {
       _out.treeRun = null;
+      _out.treesCatching = false;
       return;
     }
-    if (trees == null || (target - trees).abs() > PipBrain.treeJump) {
+    if (trees == null &&
+        const {
+          RunPhase.cheer,
+          RunPhase.toCentre,
+          RunPhase.drawing,
+          RunPhase.toGear,
+          RunPhase.takeGear,
+        }.contains(run.phase)) {
+      // Seen setting off: from where they stand on his field (his time
+      // out began on the minute, up to a minute before; put there,
+      // his field jumped as he got up).
+      _out.treeRun = 0;
+      _out.treesCatching = true;
+      return;
+    }
+    if (trees != null && _out.treesCatching) {
+      if ((target - trees).abs() < 0.5) _out.treesCatching = false;
+    } else if (trees == null || (target - trees).abs() > PipBrain.treeJump) {
       _out.treeRun = target;
       return;
     }

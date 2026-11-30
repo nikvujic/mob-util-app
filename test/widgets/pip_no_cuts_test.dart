@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_app/core/pip_brain.dart';
 import 'package:the_app/core/pip_energy.dart';
 import 'package:the_app/core/pip_quest.dart';
+import 'package:the_app/core/pip_run.dart';
 import 'package:the_app/core/pip_scene.dart';
 import 'package:the_app/widgets/pip_room.dart';
 
@@ -174,4 +175,59 @@ void main() {
       expect(issues.where((i) => i.startsWith('seed $seed ')), isEmpty);
     });
   }
+
+  testWidgets(
+      'off at 12:06, a battery: he gets up and sets off, his field '
+      'moving from where it stood (his time out began on the minute; the '
+      'trees were put there at once, his field jumping)', (tester) async {
+    final when = DateTime(2026, 11, 2, 12, 6, 40);
+    final link = FakePipLink(batteries: 1)
+      ..at = when
+      ..show = PipShow.off;
+    final brain = PipBrain(random: math.Random(1));
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: const MediaQueryData(),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 400,
+            child: PipRoom(
+                brain: brain,
+                animate: true,
+                link: link,
+                height: 140,
+                scene: PipScene.at(PipPlace.home, when)),
+          ),
+        ),
+      ),
+    ));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(brain.activity, PipActivity.off);
+    await tester.tap(find.byKey(const Key('pipRoom')));
+    link
+      ..show = PipShow.awake
+      ..out = (onBreak: false, breakDone: 0.0)
+      ..running = 40;
+    var field = fieldPassing(brain);
+    var ran = false;
+    // A step's worth at most a frame (catching up, half again as quick).
+    const most = PipRun.runSpeed * 0.5 * 0.1 * 1.6;
+    // Two minutes: catching up 40 s at half again his pace takes 80.
+    for (var i = 0; i < 1200; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      link.running = link.running! + 0.1;
+      final now = fieldPassing(brain);
+      expect((now - field).abs(), lessThanOrEqualTo(most),
+          reason: 'frame $i, ${brain.activity.name} ${brain.run?.phase}');
+      field = now;
+      ran = ran || brain.run?.phase == RunPhase.running;
+    }
+    expect(ran, isTrue);
+    expect(brain.treeRun, closeTo(link.running!, 1),
+        reason: 'caught up with his time out');
+  });
 }
