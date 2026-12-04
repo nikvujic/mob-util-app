@@ -6,6 +6,12 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.12.9] - 2026-12-04
+
+### Fixed
+- **Pip's field**: the bare oak in winter redrawn. Its trunk tapers into
+  three limbs; it narrowed from four pixels to one before its branches.
+
 ## [2.12.8] - 2026-11-30
 
 ### Fixed
