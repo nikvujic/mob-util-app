@@ -136,4 +136,18 @@ void main() {
       expect(screen(ChargeScreen.bolt, 0), contains('Y'));
     });
   });
+
+  test(
+      "the field pine's trunk starts under its branches, none of it among "
+      'them (it showed as a stub up into the tree)', () {
+    const art = PipSprites.fieldPine;
+    final branches = [for (final row in art) row.contains('G')];
+    final last = branches.lastIndexOf(true);
+    for (var y = 0; y <= last; y++) {
+      expect(art[y], isNot(matches(RegExp('[TU]'))), reason: 'row $y');
+    }
+    expect(art[last + 1], contains('TU'), reason: 'the trunk right under');
+    expect(art[last], isNot(contains('.')),
+        reason: 'the lowest branches whole, nothing to see through');
+  });
 }

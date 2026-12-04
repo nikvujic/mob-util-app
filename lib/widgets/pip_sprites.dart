@@ -1749,7 +1749,7 @@ abstract final class PipSprites {
     '...hhGGGGhGGGGGGGgg...',
     '..hhGGGGhGGGGGGGGGgg..',
     '.hhGGGGhGGGGGGGGGGGgg.',
-    'ghGGGGhGGGTUGGGGGGGGgg',
+    'ghGGGGhGGGggGGGGGGGGgg',
     '..........TU..........',
     '..........TU..........',
     '..........TU..........',

@@ -6,6 +6,12 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.13.3] - 2026-12-04
+
+### Fixed
+- **Pip's field**: the pine's trunk no longer pokes up into its lowest
+  branches; it starts under them.
+
 ## [2.13.2] - 2026-12-04
 
 ### Changed
