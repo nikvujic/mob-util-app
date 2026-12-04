@@ -6,6 +6,22 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-04
+
+### Added
+- **People**: *Export* and *Import* in the options, under *Tidy*.
+  Export copies the people picked, the relations between them and how
+  they stand to each other. Import takes pasted text, lists the people
+  in it (one by a name already here unpicked) and adds those picked as
+  new people beside everyone, related as they were; their birthdays go
+  to Dates.
+
+### Changed
+- **Recipes**: *Import* (no longer "Import (paste)") opens a field to
+  paste into, with an *Import* button; nothing is read from the
+  clipboard by itself. What's wrong with the text is said under the
+  field.
+
 ## [2.12.10] - 2026-12-04
 
 ### Changed

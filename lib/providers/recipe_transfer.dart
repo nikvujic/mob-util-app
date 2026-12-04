@@ -222,18 +222,18 @@ class RecipeImport {
 List<RecipeImport> parseRecipes(String text) {
   final open = [text.indexOf('{'), text.indexOf('[')].where((i) => i >= 0);
   if (open.isEmpty) {
-    throw const FormatException('No recipes in the copied text.');
+    throw const FormatException('No recipes in the pasted text.');
   }
   final start = open.reduce((a, b) => a < b ? a : b);
   final end = text.lastIndexOf(text[start] == '{' ? '}' : ']');
   if (end < start) {
-    throw const FormatException('No recipes in the copied text.');
+    throw const FormatException('No recipes in the pasted text.');
   }
   final Object? decoded;
   try {
     decoded = jsonDecode(text.substring(start, end + 1));
   } on FormatException {
-    throw const FormatException("The copied text isn't readable recipes.");
+    throw const FormatException("The pasted text isn't readable recipes.");
   }
   final Object? list;
   if (decoded is List) {
@@ -241,7 +241,7 @@ List<RecipeImport> parseRecipes(String text) {
   } else if (decoded is Map<String, dynamic>) {
     final format = decoded['format'];
     if (format != null && format != recipesFormat && format != recipeFormat) {
-      throw const FormatException("The copied text isn't recipes.");
+      throw const FormatException("The pasted text isn't recipes.");
     }
     final version = decoded['version'];
     if (version is int && version > recipeFormatVersion) {
@@ -255,14 +255,14 @@ List<RecipeImport> parseRecipes(String text) {
     list = null;
   }
   if (list is! List) {
-    throw const FormatException('No recipes in the copied text.');
+    throw const FormatException('No recipes in the pasted text.');
   }
   final recipes = [
     for (final r in list)
       if (r is Map<String, dynamic>) _readRecipe(r),
   ].whereType<RecipeImport>().toList();
   if (recipes.isEmpty) {
-    throw const FormatException('No recipes with a name in the copied text.');
+    throw const FormatException('No recipes with a name in the pasted text.');
   }
   return recipes;
 }

@@ -379,6 +379,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Import: [text] pasted into its field, then Import.
+    Future<void> paste(WidgetTester tester, String text) async {
+      await pick(tester, 'import');
+      await tester.enterText(find.byKey(const Key('transferPaste')), text);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('transferPasteGo')));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets(
         'in the app bar (not at the bottom); export: all picked to start, '
         'some unpicked, copied', (tester) async {
@@ -445,14 +454,14 @@ void main() {
         'a name already here unpicked); closing adds nothing; then the '
         'picked ones, in order, on top', (tester) async {
       await openRecipes(tester, start: [pancakes()], ingredients: sampleBook());
-      clipboard = '```json\n{"format": "the-app/recipes", "version": 2, '
+      const text = '```json\n{"format": "the-app/recipes", "version": 2, '
           '"recipes": [{"name": "Cake", "ingredients": ['
           '{"name": "Flour", "quantity": "300 g", "section": "Baking"}, '
           '{"name": "Butter", "section": "Dairy"}, '
           '{"name": "Vanilla", "section": "Flavours"}], '
           '"method": "1. Bake"}, {"name": "Pie"}, {"name": "pancakes"}]}'
           '\n```';
-      await pick(tester, 'import');
+      await paste(tester, text);
       expect(find.text('Import which recipes?'), findsOneWidget);
       expect(
           find.textContaining('3 ingredients · New: Butter (Dairy), '
@@ -465,7 +474,7 @@ void main() {
       expect(recipes(), hasLength(1));
       expect(book().size, 4);
 
-      await pick(tester, 'import');
+      await paste(tester, text);
       await tester.tap(find.byKey(const Key('transferGo')));
       await tester.pumpAndSettle();
       expect(find.text('Imported 2 recipes'), findsOneWidget);
@@ -475,9 +484,10 @@ void main() {
 
     testWidgets('import: a single recipe asked about as one', (tester) async {
       await openRecipes(tester);
-      clipboard = '{"format": "the-app/recipe", "version": 1, '
-          '"recipe": {"name": "Cake"}}';
-      await pick(tester, 'import');
+      await paste(
+          tester,
+          '{"format": "the-app/recipe", "version": 1, '
+          '"recipe": {"name": "Cake"}}');
       expect(find.text('Import this recipe?'), findsOneWidget);
       await tester.tap(find.text('Import 1 recipe'));
       await tester.pumpAndSettle();
@@ -485,13 +495,33 @@ void main() {
       expect(recipes().map((r) => r.name), ['Cake']);
     });
 
-    testWidgets('import: says why when the text is no recipes', (tester) async {
+    testWidgets(
+        'import: a field to paste into (nothing read from the clipboard by '
+        'itself), Import off till there\'s text; says why under it when '
+        'it\'s no recipes, the text kept', (tester) async {
       await openRecipes(tester);
+      clipboard = '{"recipes": [{"name": "Cake"}]}';
       await pick(tester, 'import');
-      expect(find.text('Copy some recipes first, then import'), findsOneWidget);
-      clipboard = 'a shopping list';
-      await pick(tester, 'import');
-      expect(find.text('No recipes in the copied text.'), findsOneWidget);
+      expect(find.text('Import (paste)'), findsNothing);
+      expect(find.text('Paste recipes to import'), findsOneWidget);
+      final go = find.byKey(const Key('transferPasteGo'));
+      expect(tester.widget<FilledButton>(go).onPressed, isNull);
+      expect(find.text('Import this recipe?'), findsNothing);
+      await tester.enterText(
+          find.byKey(const Key('transferPaste')), 'a shopping list');
+      await tester.pump();
+      await tester.tap(go);
+      await tester.pumpAndSettle();
+      expect(find.text('No recipes in the pasted text.'), findsOneWidget);
+      expect(find.text('a shopping list'), findsOneWidget);
+      // Fixed: the message goes as it's changed.
+      await tester.enterText(find.byKey(const Key('transferPaste')),
+          '{"recipes": [{"name": "Cake"}]}');
+      await tester.pump();
+      expect(find.text('No recipes in the pasted text.'), findsNothing);
+      await tester.tap(go);
+      await tester.pumpAndSettle();
+      expect(find.text('Import this recipe?'), findsOneWidget);
       expect(recipes(), isEmpty);
     });
   });

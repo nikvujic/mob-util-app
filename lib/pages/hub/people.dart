@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:the_app/core/clock.dart';
+import 'package:the_app/core/format.dart';
 import 'package:the_app/core/theme.dart';
 import 'package:the_app/models/people.dart';
 import 'package:the_app/models/people_layout.dart';
 import 'package:the_app/pages/hub/people_board.dart';
 import 'package:the_app/pages/hub/people_panel.dart';
 import 'package:the_app/providers/people_provider.dart';
+import 'package:the_app/providers/people_transfer.dart';
 import 'package:the_app/widgets/choices_sheet.dart';
 import 'package:the_app/widgets/confirm_dialog.dart';
+import 'package:the_app/widgets/transfer_sheet.dart';
 
 /// People (spec `docs/PEOPLE_SPEC.md`): the board on top, and
 /// under it a bar (Find, Tidy, Add) or, with someone selected, their
@@ -72,7 +75,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
   }
 
   /// The board's options: center on the main person, their
-  /// family highlighted, Tidy.
+  /// family highlighted, Tidy, then people out and in as text.
   Future<void> _options() async {
     final book = ref.read(peopleProvider);
     final choice = await showChoicesSheet(context, null, [
@@ -81,6 +84,8 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
           ? (Icons.highlight_off, 'Stop highlighting family', 'family')
           : (Icons.family_restroom, 'Highlight family', 'family'),
       (Icons.account_tree_outlined, 'Tidy', 'tidy'),
+      (Icons.ios_share, 'Export', 'export'),
+      (Icons.content_paste, 'Import', 'import'),
     ]);
     if (!mounted) return;
     switch (choice) {
@@ -99,8 +104,45 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
         }
       case 'tidy':
         await _tidy();
+      case 'export':
+        await exportTransfer(context, _transfer());
+      case 'import':
+        await importTransfer(context, _transfer());
     }
   }
+
+  /// People in and out as text (the shared sheets): the ones picked and
+  /// the relations between them.
+  TransferKit<Person, PersonImport> _transfer() => TransferKit(
+        one: 'person',
+        many: 'people',
+        items: () => ref.read(peopleProvider).people,
+        nameOf: (p) => p.name.trim().isEmpty ? 'Unnamed' : p.name.trim(),
+        export: (people) => exportPeople(people, ref.read(peopleProvider)),
+        parse: parsePeople,
+        importName: (i) => i.person.name,
+        importDetail: (i) {
+          final b = i.person.birthday;
+          final n =
+              i.relations.where((r) => r.from == i.ref || r.to == i.ref).length;
+          return [
+            if (b != null) 'Born ${formatDayMonth(b.day, b.month, b.year)}',
+            if (i.person.deceased) 'Deceased',
+            if (n > 0) n == 1 ? '1 relation' : '$n relations',
+          ].join(' · ');
+        },
+        alreadyHere: (i) {
+          final name = i.person.name.toLowerCase();
+          return ref
+              .read(peopleProvider)
+              .people
+              .any((p) => p.name.trim().toLowerCase() == name);
+        },
+        importAll: (picked) {
+          final ids = _people.importPeople(picked);
+          if (ids.isNotEmpty) _board.currentState?.centerOn(ids.first);
+        },
+      );
 
   Future<void> _find() async {
     final id = await pickPerson(context, ref.read(peopleProvider).people,

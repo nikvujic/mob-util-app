@@ -164,18 +164,18 @@ void main() {
         return 'read';
       }
 
-      expect(why('hello'), 'No recipes in the copied text.');
-      expect(why('{"name": "x",'), 'No recipes in the copied text.');
-      expect(why('{not json}'), "The copied text isn't readable recipes.");
+      expect(why('hello'), 'No recipes in the pasted text.');
+      expect(why('{"name": "x",'), 'No recipes in the pasted text.');
+      expect(why('{not json}'), "The pasted text isn't readable recipes.");
       expect(why('{"format": "other", "name": "x"}'),
-          "The copied text isn't recipes.");
+          "The pasted text isn't recipes.");
       expect(why('{"format": "$recipesFormat", "version": 3, "recipes": []}'),
           contains('newer version'));
       expect(why('{"recipe": {"name": "  "}}'),
-          'No recipes with a name in the copied text.');
+          'No recipes with a name in the pasted text.');
       expect(
-          why('{"recipes": []}'), 'No recipes with a name in the copied text.');
-      expect(why('{"recipes": 1}'), 'No recipes in the copied text.');
+          why('{"recipes": []}'), 'No recipes with a name in the pasted text.');
+      expect(why('{"recipes": 1}'), 'No recipes in the pasted text.');
     });
   });
 

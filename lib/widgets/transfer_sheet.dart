@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:the_app/widgets/low_handles.dart';
 import 'package:the_app/core/theme.dart';
 import 'package:the_app/widgets/choices_sheet.dart';
 
-/// A page's things as text, copied and pasted: **import** (the
-/// pasted things listed, picked, then added), **export** (the things
-/// picked, for someone to import into their app) and **agent
-/// instructions** (the rules, so an AI agent writes new ones to import).
-/// A page gives what's its own; the sheets are the same everywhere.
+/// A page's things as text, copied and pasted: **import** (text pasted
+/// into a field, what's in it listed, picked, then added), **export** (the
+/// things picked, for someone to import into their app) and, where a page
+/// has them, **agent instructions** (the rules, so an AI agent writes new
+/// ones to import). A page gives what's its own; the sheets are the same
+/// everywhere.
 class TransferKit<T, I> {
   /// One and many of what's moved ("recipe", "recipes").
   final String one, many;
@@ -19,8 +21,8 @@ class TransferKit<T, I> {
   /// The picked things as text to import.
   final String Function(List<T>) export;
 
-  /// The rules for an agent.
-  final String Function() agentInstructions;
+  /// The rules for an agent; null: none on this page.
+  final String Function()? agentInstructions;
 
   /// What's in pasted text; throws a [FormatException] saying what's
   /// wrong.
@@ -41,7 +43,7 @@ class TransferKit<T, I> {
     required this.items,
     required this.nameOf,
     required this.export,
-    required this.agentInstructions,
+    this.agentInstructions,
     required this.parse,
     required this.importName,
     required this.importDetail,
@@ -55,24 +57,36 @@ class TransferKit<T, I> {
 /// The app bar's Import / export button's menu, and what's picked in it.
 Future<void> showTransferMenu<T, I>(
     BuildContext context, TransferKit<T, I> kit) async {
-  final choice = await showChoicesSheet(context, 'Import / export', const [
-    (Icons.content_paste, 'Import (paste)', 'import'),
+  final agent = kit.agentInstructions;
+  final choice = await showChoicesSheet(context, 'Import / export', [
+    (Icons.content_paste, 'Import', 'import'),
     (Icons.ios_share, 'Export', 'export'),
-    (Icons.smart_toy_outlined, 'Agent instructions', 'agent'),
+    if (agent != null)
+      (Icons.smart_toy_outlined, 'Agent instructions', 'agent'),
   ]);
   if (choice == null || !context.mounted) return;
   switch (choice) {
     case 'import':
-      await _import(context, kit);
+      await importTransfer(context, kit);
     case 'export':
-      await _export(context, kit);
+      await exportTransfer(context, kit);
     default:
-      await Clipboard.setData(ClipboardData(text: kit.agentInstructions()));
+      await Clipboard.setData(ClipboardData(text: agent!()));
       if (context.mounted) {
         _toast(context, 'Copied: instructions for an agent');
       }
   }
 }
+
+/// Export: the things picked, copied as text.
+Future<void> exportTransfer<T, I>(
+        BuildContext context, TransferKit<T, I> kit) =>
+    _export(context, kit);
+
+/// Import: text pasted into a field, then what's in it picked and added.
+Future<void> importTransfer<T, I>(
+        BuildContext context, TransferKit<T, I> kit) =>
+    _import(context, kit);
 
 Future<void> _export<T, I>(BuildContext context, TransferKit<T, I> kit) async {
   final items = kit.items();
@@ -92,17 +106,17 @@ Future<void> _export<T, I>(BuildContext context, TransferKit<T, I> kit) async {
 }
 
 Future<void> _import<T, I>(BuildContext context, TransferKit<T, I> kit) async {
-  final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
-  if (!context.mounted) return;
-  if (text.trim().isEmpty) {
-    return _toast(context, 'Copy some ${kit.many} first, then import');
-  }
-  final List<I> found;
-  try {
-    found = kit.parse(text);
-  } on FormatException catch (e) {
-    return _toast(context, e.message);
-  }
+  // Pasted into a field, then Import (not read from the clipboard at once).
+  final found = await showModalBottomSheet<List<I>>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => _PasteSheet<I>(
+      title: 'Paste ${kit.many} to import',
+      parse: kit.parse,
+      nothing: 'No ${kit.many} in it',
+    ),
+  );
+  if (found == null || !context.mounted) return;
   final picked = await _pickSheet(
     context,
     title: found.length == 1
@@ -242,6 +256,105 @@ class _PickSheetState extends State<_PickSheet> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A field to paste text into, and Import: what [parse] finds in it, or
+/// why not (said under the field, the text kept to fix).
+class _PasteSheet<I> extends StatefulWidget {
+  final String title;
+  final List<I> Function(String) parse;
+
+  /// Said when the text is read but holds nothing.
+  final String nothing;
+
+  const _PasteSheet({
+    required this.title,
+    required this.parse,
+    required this.nothing,
+  });
+
+  @override
+  State<_PasteSheet<I>> createState() => _PasteSheetState<I>();
+}
+
+class _PasteSheetState<I> extends State<_PasteSheet<I>> {
+  final _text = TextEditingController();
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Typed or pasted: Import on (or off) and the last error gone.
+    _text.addListener(() => setState(() => _error = null));
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _go() {
+    final List<I> found;
+    try {
+      found = widget.parse(_text.text);
+    } on FormatException catch (e) {
+      setState(() => _error = e.message);
+      return;
+    }
+    if (found.isEmpty) {
+      setState(() => _error = widget.nothing);
+      return;
+    }
+    Navigator.of(context).pop(found);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      // Above the keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.title,
+                style: TextStyle(color: colors.textSecondary, fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('transferPaste'),
+                controller: _text,
+                selectionControls: lowHandles,
+                autofocus: true,
+                minLines: 6,
+                maxLines: 10,
+                keyboardType: TextInputType.multiline,
+                style: const TextStyle(fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: 'Paste here',
+                  border: const OutlineInputBorder(),
+                  errorText: _error,
+                  errorMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const Key('transferPasteGo'),
+                onPressed: _text.text.trim().isEmpty ? null : _go,
+                child: const Text('Import'),
+              ),
+            ],
+          ),
         ),
       ),
     );

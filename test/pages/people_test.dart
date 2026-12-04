@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_app/models/date_entry.dart';
@@ -9,6 +10,7 @@ import 'package:the_app/models/people.dart';
 import 'package:the_app/models/people_layout.dart';
 import 'package:the_app/providers/dates_provider.dart';
 import 'package:the_app/providers/people_provider.dart';
+import 'package:the_app/providers/people_transfer.dart';
 import 'package:the_app/providers/preferences_provider.dart';
 import 'package:the_app/widgets/people_avatar.dart';
 
@@ -764,5 +766,82 @@ void main() {
     expect(appBarTitle('People'), findsOneWidget, reason: 'still on People');
     await pressBack(tester);
     expect(appBarTitle('People'), findsNothing, reason: 'out of People');
+  });
+
+  group('export / import', () {
+    String? clipboard;
+    setUp(() {
+      clipboard = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String;
+        }
+        if (call.method == 'Clipboard.getData') {
+          return clipboard == null ? null : {'text': clipboard};
+        }
+        return null;
+      });
+    });
+    tearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+
+    testWidgets(
+        'the last options, under Tidy; export: the picked ones copied, with '
+        'the relations between them', (tester) async {
+      await openPeople(tester, people: family);
+      await tapKey(tester, 'peopleOptions');
+      double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
+      expect(top('choice-tidy'), lessThan(top('choice-export')));
+      expect(top('choice-export'), lessThan(top('choice-import')));
+      await tapKey(tester, 'choice-export');
+      expect(find.text('Export which people?'), findsOneWidget);
+      expect(find.text('Copy 4 people'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('transferItem-3'))); // Ivan
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('transferGo')));
+      await tester.pumpAndSettle();
+      expect(find.text('Copied 3 people'), findsOneWidget);
+      final read = parsePeople(clipboard!);
+      expect(read.map((i) => i.person.name), ['Marko', 'Jelena', 'Ana']);
+      expect(read.first.relations, hasLength(3));
+    });
+
+    testWidgets(
+        'import: the paste field first; then the people, added beside '
+        'those here, related as they were', (tester) async {
+      await openPeople(tester, people: family);
+      await tapKey(tester, 'peopleOptions');
+      await tapKey(tester, 'choice-import');
+      expect(find.text('Paste people to import'), findsOneWidget);
+      await tester.enterText(
+          find.byKey(const Key('transferPaste')),
+          '{"format": "the-app/people", "version": 1, "people": ['
+          '{"ref": "1", "name": "Petar", "birthday": {"day": 5, "month": 6}}, '
+          '{"ref": "2", "name": "Ivan"}], '
+          '"relations": [{"kind": "sibling", "from": "1", "to": "2"}]}');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('transferPasteGo')));
+      await tester.pumpAndSettle();
+      expect(find.text('Import which people?'), findsOneWidget);
+      expect(find.textContaining('Born 5 June'), findsOneWidget);
+      expect(find.text('Import 1 person'), findsOneWidget,
+          reason: 'Ivan, a name already here, unpicked');
+      await tester.tap(find.byKey(const Key('transferAll')));
+      await tester.pump();
+      expect(find.text('Import 2 people'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('transferGo')));
+      await tester.pumpAndSettle();
+      expect(book().people, hasLength(6));
+      final petar = byName('Petar');
+      expect(petar.x, greaterThan(320));
+      expect(
+          book().relations.where(
+              (r) => r.kind == RelationKind.sibling && r.from == petar.id),
+          hasLength(1));
+      expect(container.read(datesProvider).dates.map((d) => d.title),
+          contains('Petar'));
+    });
   });
 }

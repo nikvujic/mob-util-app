@@ -1,0 +1,159 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_app/core/app_info.dart';
+import 'package:the_app/core/clock.dart';
+import 'package:the_app/data/app_storage.dart';
+import 'package:the_app/data/backup_files.dart';
+import 'package:the_app/models/people.dart';
+import 'package:the_app/models/people_layout.dart';
+import 'package:the_app/providers/dates_provider.dart';
+import 'package:the_app/providers/people_provider.dart';
+import 'package:the_app/providers/people_transfer.dart';
+
+import '../helpers.dart';
+
+/// People as text (People's Export and Import): the people picked, the
+/// relations between them and their places to each other; imported as
+/// new people beside those already there.
+void main() {
+  ProviderContainer phone() {
+    final c = ProviderContainer(overrides: [
+      appStorageProvider.overrideWithValue(AppStorage.inMemory()),
+      appVersionProvider.overrideWithValue('2.13.0 (166)'),
+      backupFilesProvider.overrideWithValue(FakeBackupFiles()),
+      clockProvider.overrideWithValue(() => DateTime(2026, 12, 4, 12)),
+    ]);
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  Person add(ProviderContainer c, String name,
+      {double x = 0, double y = 0, PersonDate? birthday}) {
+    final people = c.read(peopleProvider.notifier);
+    final p =
+        people.draft(x: x, y: y).copyWith(name: name, birthday: () => birthday);
+    people.save(p);
+    return c.read(peopleProvider).byId(p.id)!;
+  }
+
+  /// A family: Ana and Ivo, partners, Mia their child; Zoe a friend of
+  /// Ana's.
+  ({ProviderContainer c, Person ana, Person ivo, Person mia, Person zoe})
+      family() {
+    final c = phone();
+    final ana = add(c, 'Ana',
+        x: 500, y: 300, birthday: const PersonDate(day: 3, month: 4));
+    final ivo = add(c, 'Ivo', x: 660, y: 300);
+    final mia = add(c, 'Mia', x: 580, y: 560);
+    final zoe = add(c, 'Zoe', x: 900, y: 300);
+    final people = c.read(peopleProvider.notifier);
+    expect(people.relate(RelationKind.partner, ana.id, ivo.id), isNull);
+    expect(people.relate(RelationKind.parent, ana.id, mia.id), isNull);
+    expect(people.relate(RelationKind.parent, ivo.id, mia.id), isNull);
+    expect(people.relate(RelationKind.other, ana.id, zoe.id, label: 'Friend'),
+        isNull);
+    return (c: c, ana: ana, ivo: ivo, mia: mia, zoe: zoe);
+  }
+
+  test(
+      'exported: who was picked, the relations between them only, places '
+      'from their top left; no ids from here', () {
+    final f = family();
+    final people = [
+      for (final id in [f.ana.id, f.ivo.id, f.mia.id])
+        f.c.read(peopleProvider).byId(id)!
+    ];
+    final text = exportPeople(people, f.c.read(peopleProvider));
+    expect(text, isNot(contains(f.ana.id)));
+    final json = jsonDecode(text) as Map<String, dynamic>;
+    expect(json['format'], peopleFormat);
+    final read = parsePeople(text);
+    expect(read.map((i) => i.person.name), ['Ana', 'Ivo', 'Mia']);
+    expect(read.first.person.birthday, const PersonDate(day: 3, month: 4));
+    expect(read.first.relations.map((r) => r.kind).toSet(),
+        {RelationKind.partner, RelationKind.parent},
+        reason: 'Zoe, not picked: her relation left out');
+    expect([for (final i in read) (i.person.x, i.person.y)],
+        [(0.0, 0.0), (160.0, 0.0), (80.0, 260.0)]);
+  });
+
+  test(
+      'imported: new people (ids of their own), to the right of everyone '
+      'here, as they stood; their relations; a birthday in Dates', () {
+    final f = family();
+    final all = f.c.read(peopleProvider).people;
+    final text = exportPeople(all, f.c.read(peopleProvider));
+
+    final c = phone();
+    final here = add(c, 'Me', x: 100, y: 50);
+    final ids = c.read(peopleProvider.notifier).importPeople(parsePeople(text));
+    final book = c.read(peopleProvider);
+    expect(book.people, hasLength(5));
+    expect(ids.toSet().intersection(all.map((p) => p.id).toSet()), isEmpty);
+    final ana = book.byId(ids[0])!, mia = book.byId(ids[2])!;
+    expect(ana.name, 'Ana');
+    final left = here.x + BoardSizes.columnStep + BoardSizes.familyGap;
+    expect((ana.x, ana.y), (left, here.y));
+    expect((mia.x, mia.y), (left + 80, here.y + 260));
+    expect(book.parentsOf(mia.id).toSet(), {ids[0], ids[1]});
+    final friend =
+        book.relations.singleWhere((r) => r.kind == RelationKind.other);
+    expect((friend.from, friend.to, friend.label), (ids[0], ids[3], 'Friend'));
+    expect(c.read(datesProvider).byId(ana.dateId!)!.title, 'Ana');
+  });
+
+  test('imported, some left out: their relations with them', () {
+    final f = family();
+    final text =
+        exportPeople(f.c.read(peopleProvider).people, f.c.read(peopleProvider));
+    final c = phone();
+    final read = parsePeople(text);
+    c
+        .read(peopleProvider.notifier)
+        .importPeople([read[0], read[2]]); // Ana and Mia
+    final book = c.read(peopleProvider);
+    expect(book.people.map((p) => p.name), ['Ana', 'Mia']);
+    expect(book.relations.single.kind, RelationKind.parent);
+  });
+
+  test('into an empty board: where it\'s looking', () {
+    final c = phone();
+    final ids = c
+        .read(peopleProvider.notifier)
+        .importPeople(parsePeople('{"people": [{"ref": "1", "name": "Ana"}]}'));
+    final view = c.read(peopleProvider).view;
+    final ana = c.read(peopleProvider).byId(ids.single)!;
+    expect((ana.x, ana.y), (view.x, view.y));
+  });
+
+  test('says why when the text is no people', () {
+    String why(String text) {
+      try {
+        parsePeople(text);
+        return 'read';
+      } on FormatException catch (e) {
+        return e.message;
+      }
+    }
+
+    expect(why('hello'), 'No people in the pasted text.');
+    expect(why('{not json}'), "The pasted text isn't readable people.");
+    expect(why('{"format": "the-app/recipes", "recipes": []}'),
+        "The pasted text isn't people.");
+    expect(why('{"people": [{"name": " "}]}'),
+        'No people with a name in the pasted text.');
+    expect(why('{"format": "the-app/people", "version": 9, "people": []}'),
+        contains('newer version'));
+    expect(why('Here:\n```json\n{"people": [{"name": "Ana"}]}\n```'), 'read');
+  });
+
+  test('a relation to someone not in the text, or to themselves, dropped', () {
+    final read = parsePeople('{"people": [{"ref": "a", "name": "Ana"}], '
+        '"relations": [{"kind": "parent", "from": "a", "to": "b"}, '
+        '{"kind": "sibling", "from": "a", "to": "a"}, '
+        '{"kind": "pet", "from": "a", "to": "a"}]}');
+    expect(read.single.relations, isEmpty);
+  });
+}

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:the_app/core/id.dart';
 import 'package:the_app/data/app_storage.dart';
@@ -5,6 +7,7 @@ import 'package:the_app/models/date_entry.dart';
 import 'package:the_app/models/people.dart';
 import 'package:the_app/models/people_layout.dart';
 import 'package:the_app/providers/dates_provider.dart';
+import 'package:the_app/providers/people_transfer.dart';
 
 /// People, saved to `people.json`. A person's birthday lives
 /// on the Dates page too (spec 6): kept in step from here, the date's
@@ -235,6 +238,59 @@ class PeopleNotifier extends StateNotifier<PeopleBook> {
       state = state.copyWith(highlightFamily: on);
 
   void replaceAll(PeopleBook book) => state = book;
+
+  /// Pasted people added (People's Import): each a new person with an id
+  /// of its own, its birthday in Dates as one added here would be, the
+  /// relations between those [picked] (where they make sense), all placed
+  /// as they stood to each other, to the right of everyone here. Their
+  /// new ids, in order.
+  List<String> importPeople(List<PersonImport> picked) {
+    if (picked.isEmpty) return const [];
+    final here = state.people;
+    final double left, top;
+    if (here.isEmpty) {
+      (left, top) = (state.view.x, state.view.y);
+    } else {
+      left = here.map((p) => p.x).reduce(math.max) +
+          BoardSizes.columnStep +
+          BoardSizes.familyGap;
+      top = here.map((p) => p.y).reduce(math.min);
+    }
+    final ids = {for (final i in picked) i.ref: generateId()};
+    for (final i in picked) {
+      final p = i.person;
+      save(Person(
+        id: ids[i.ref]!,
+        name: p.name,
+        gender: p.gender,
+        birthday: p.birthday,
+        deceased: p.deceased,
+        diedOn: p.diedOn,
+        highlighted: p.highlighted,
+        note: p.note,
+        inDates: p.inDates,
+        x: left + p.x,
+        y: top + p.y,
+      ));
+    }
+    for (final r in picked.first.relations) {
+      final from = ids[r.from], to = ids[r.to];
+      if (from == null || to == null) continue;
+      if (state.whyNot(r.kind, from, to) != null) continue;
+      state = state.copyWith(relations: [
+        ...state.relations,
+        Relation(
+          id: generateId(),
+          kind: r.kind,
+          from: from,
+          to: to,
+          former: r.kind == RelationKind.partner && r.former,
+          label: r.kind == RelationKind.other ? r.label.trim() : '',
+        ),
+      ]);
+    }
+    return [for (final i in picked) ids[i.ref]!];
+  }
 }
 
 final peopleProvider = StateNotifierProvider<PeopleNotifier, PeopleBook>(
