@@ -75,7 +75,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
   }
 
   /// The board's options: center on the main person, their
-  /// family highlighted, Tidy, then people out and in as text.
+  /// family highlighted, Tidy, then people in and out as text.
   Future<void> _options() async {
     final book = ref.read(peopleProvider);
     final choice = await showChoicesSheet(context, null, [
@@ -84,8 +84,8 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
           ? (Icons.highlight_off, 'Stop highlighting family', 'family')
           : (Icons.family_restroom, 'Highlight family', 'family'),
       (Icons.account_tree_outlined, 'Tidy', 'tidy'),
-      (Icons.ios_share, 'Export', 'export'),
       (Icons.content_paste, 'Import', 'import'),
+      (Icons.ios_share, 'Export', 'export'),
     ]);
     if (!mounted) return;
     switch (choice) {

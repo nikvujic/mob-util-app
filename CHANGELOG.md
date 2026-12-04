@@ -6,6 +6,11 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.13.2] - 2026-12-04
+
+### Changed
+- **People**: in the options, *Import* comes before *Export*.
+
 ## [2.13.1] - 2026-12-04
 
 ### Changed

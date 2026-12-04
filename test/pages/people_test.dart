@@ -788,13 +788,13 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null));
 
     testWidgets(
-        'the last options, under Tidy; export: the picked ones copied, with '
+        'the last options, under Tidy, Import first; export: the picked ones copied, with '
         'the relations between them', (tester) async {
       await openPeople(tester, people: family);
       await tapKey(tester, 'peopleOptions');
       double top(String key) => tester.getTopLeft(find.byKey(Key(key))).dy;
-      expect(top('choice-tidy'), lessThan(top('choice-export')));
-      expect(top('choice-export'), lessThan(top('choice-import')));
+      expect(top('choice-tidy'), lessThan(top('choice-import')));
+      expect(top('choice-import'), lessThan(top('choice-export')));
       await tapKey(tester, 'choice-export');
       expect(find.text('Export which people?'), findsOneWidget);
       expect(find.text('Copy 4 people'), findsOneWidget);
