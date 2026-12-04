@@ -167,6 +167,8 @@ void main() {
             .abs(),
         lessThan(8),
         reason: 'on the header\'s line');
+    expect(tester.widget(deleteAll), isA<TextButton>(),
+        reason: 'text beside its list, not an outlined button');
     await tester.tap(deleteAll);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));

@@ -6,6 +6,12 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.12.10] - 2026-12-04
+
+### Changed
+- **To-do**: *Delete all* beside *Completed* is text again, quietly
+  beside its list, not an outlined button.
+
 ## [2.12.9] - 2026-12-04
 
 ### Fixed

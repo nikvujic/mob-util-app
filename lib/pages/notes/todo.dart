@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:the_app/widgets/danger_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:the_app/core/theme.dart';
@@ -251,14 +250,12 @@ class _TodoPageState extends ConsumerState<TodoPage> {
                   _SectionHeader(
                     title: 'Completed',
                     count: done.length,
-                    // A small one beside its list (a red round
-                    // button looked out of place).
-                    action: DangerButton(
+                    // Text, quietly beside its list (a red round button,
+                    // or an outlined one, looked out of place).
+                    action: TextButton(
                       key: const Key('deleteCompleted'),
-                      label: 'Delete all',
-                      wide: false,
-                      compact: true,
                       onPressed: () => _deleteCompleted(done.length),
+                      child: const Text('Delete all'),
                     ),
                   ),
                   _section(done, done: true),
