@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'package:the_app/models/people.dart';
 
 /// People as text, to copy and paste (People's menu: Export, Import):
-/// the people picked, the relations between them, and how they stand on
-/// the board to each other. Imported, they're new people (their own
-/// ids), placed together beside those already there.
+/// the people picked (their main data: no notes), the relations between
+/// them, and how they stand on the board to each other. Imported, they're
+/// new people (their own ids), placed together beside those already
+/// there.
 
 /// What the text says it is, and its shape's version.
 const peopleFormat = 'the-app/people';
@@ -37,7 +38,6 @@ String exportPeople(List<Person> people, PeopleBook book) {
           if (p.deceased) 'deceased': true,
           if (p.diedOn != null) 'diedOn': p.diedOn!.toJson(),
           if (p.highlighted) 'highlighted': true,
-          if (p.note.isNotEmpty) 'note': p.note,
           if (!p.inDates) 'inDates': false,
           'x': p.x - left,
           'y': p.y - top,
@@ -171,7 +171,6 @@ List<PersonImport> parsePeople(String text) {
       deceased: json['deceased'] == true,
       diedOn: date(json['diedOn']),
       highlighted: json['highlighted'] == true,
-      note: json['note'] is String ? json['note'] as String : '',
       inDates: json['inDates'] != false,
       x: place(json['x']),
       y: place(json['y']),

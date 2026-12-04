@@ -267,7 +267,6 @@ class PeopleNotifier extends StateNotifier<PeopleBook> {
         deceased: p.deceased,
         diedOn: p.diedOn,
         highlighted: p.highlighted,
-        note: p.note,
         inDates: p.inDates,
         x: left + p.x,
         y: top + p.y,

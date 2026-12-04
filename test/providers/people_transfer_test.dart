@@ -6,6 +6,7 @@ import 'package:the_app/core/app_info.dart';
 import 'package:the_app/core/clock.dart';
 import 'package:the_app/data/app_storage.dart';
 import 'package:the_app/data/backup_files.dart';
+import 'package:the_app/models/date_entry.dart';
 import 'package:the_app/models/people.dart';
 import 'package:the_app/models/people_layout.dart';
 import 'package:the_app/providers/dates_provider.dart';
@@ -155,5 +156,80 @@ void main() {
         '{"kind": "sibling", "from": "a", "to": "a"}, '
         '{"kind": "pet", "from": "a", "to": "a"}]}');
     expect(read.single.relations, isEmpty);
+  });
+
+  test('notes are not exported, nor read from pasted text', () {
+    final c = phone();
+    final people = c.read(peopleProvider.notifier);
+    final ana = people.draft().copyWith(name: 'Ana', note: 'Private');
+    people.save(ana);
+    final text =
+        exportPeople(c.read(peopleProvider).people, c.read(peopleProvider));
+    expect(text, isNot(contains('Private')));
+    expect(text, isNot(contains('note')));
+    final read = parsePeople('{"people": [{"name": "Ivo", "note": "Secret"}]}');
+    expect(read.single.person.note, '');
+  });
+
+  group('Dates, after an import', () {
+    List<DateEntry> dates(ProviderContainer c) => c.read(datesProvider).dates;
+
+    test(
+        'each birthday a Dates birthday of theirs, as one added by hand: '
+        'yearly, reminded, the People icon; gone with them', () {
+      final c = phone();
+      final ids = c.read(peopleProvider.notifier).importPeople(
+          parsePeople('{"people": [{"ref": "1", "name": "Ana", "birthday": '
+              '{"day": 3, "month": 4, "year": 1990}}, '
+              '{"ref": "2", "name": "Ivo"}]}'));
+      final ana = c.read(peopleProvider).byId(ids[0])!;
+      final date = dates(c).single;
+      expect(ana.dateId, date.id);
+      expect((
+        date.title,
+        date.type,
+        date.day,
+        date.month,
+        date.year,
+        date.yearly,
+        date.personId
+      ), (
+        'Ana',
+        DateType.birthday,
+        3,
+        4,
+        1990,
+        true,
+        ana.id
+      ));
+      expect(date.reminders, DateReminder.defaults);
+      expect(c.read(peopleProvider).byId(ids[1])!.dateId, isNull);
+
+      c.read(peopleProvider.notifier).remove(ana.id);
+      expect(dates(c), isEmpty);
+    });
+
+    test('kept out of Dates where they were: no date made', () {
+      final c = phone();
+      c.read(peopleProvider.notifier).importPeople(
+          parsePeople('{"people": [{"name": "Ana", "inDates": false, '
+              '"birthday": {"day": 3, "month": 4}}]}'));
+      expect(dates(c), isEmpty);
+      expect(c.read(peopleProvider).people.single.birthday, isNotNull);
+    });
+
+    test(
+        'a birthday set by hand in Dates, by the same name and day: left '
+        'as it is; theirs made of its own (as a quick-set birthday)', () {
+      final c = phone();
+      const mine = DateEntry(
+          id: 'd1', title: 'Ana', type: DateType.birthday, day: 3, month: 4);
+      c.read(datesProvider.notifier).replaceAll(DateBook(const [mine]));
+      final ids = c.read(peopleProvider.notifier).importPeople(parsePeople(
+          '{"people": [{"name": "Ana", "birthday": {"day": 3, "month": 4}}]}'));
+      expect(dates(c), hasLength(2));
+      expect(c.read(datesProvider).byId('d1')!.personId, isNull);
+      expect(c.read(peopleProvider).byId(ids.single)!.dateId, isNot('d1'));
+    });
   });
 }

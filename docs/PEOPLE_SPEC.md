@@ -190,8 +190,9 @@ section 9.
   store; a backup from before People leaves them be.
 - **Decided (2.13.0):** *Export* and *Import* are the last options, under
   *Tidy*. Export copies the people picked as text (`the-app/people`,
-  version 1): each with a number of its own (not its id), the relations
-  between those picked, and their places from the group's top left.
+  version 1), their main data only (no notes): each with a number of its
+  own (not its id), the relations between those picked, and their places
+  from the group's top left.
   Import opens a field to paste into; the people in the text are listed
   (one by a name already here unpicked), and those picked are added as
   new people to the right of everyone (or where the board looks, if it's

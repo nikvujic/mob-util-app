@@ -6,6 +6,12 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.13.1] - 2026-12-04
+
+### Changed
+- **People**: *Export* leaves out notes: only the main data (names,
+  birthdays, gender, deceased, highlighted, places, relations).
+
 ## [2.13.0] - 2026-12-04
 
 ### Added
