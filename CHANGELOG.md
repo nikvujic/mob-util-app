@@ -6,6 +6,14 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-05
+
+### Added
+- **Documents**: a picture opened full screen also zooms with one
+  finger. Tap twice to zoom in where you tapped, and twice again to zoom
+  back out; or tap, then hold and drag: down zooms in, up zooms out.
+  Pinching and swiping between pictures work as before.
+
 ## [2.13.3] - 2026-12-04
 
 ### Fixed

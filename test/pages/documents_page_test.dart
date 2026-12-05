@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:the_app/core/theme.dart';
 import 'package:the_app/providers/preferences_provider.dart';
 import 'package:the_app/core/picture_crop.dart';
@@ -183,6 +184,118 @@ void main() {
     await swipe.up();
     await tester.pumpAndSettle();
     expect(find.text('1 of 2'), findsOneWidget);
+  });
+
+  testWidgets(
+      'full screen: tapped twice, zoomed in there and back out; tapped, '
+      'then held and dragged, down zooms in and up out, the pages kept',
+      (tester) async {
+    final a = testPng(shade: 1), b = testPng(shade: 2);
+    await start(tester);
+    final notifier = container.read(documentsProvider.notifier);
+    final ida = await tester.runAsync(() => notifier.addPicture(a));
+    final idb = await tester.runAsync(() => notifier.addPicture(b));
+    notifier.save(DocItem(
+      id: 'd',
+      kind: DocKind.document,
+      name: 'ID',
+      pictures: [DocPicture(ida!), DocPicture(idb!)],
+      createdAt: DateTime(2026, 11, 23),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ID'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('documentPicture-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 2'), findsOneWidget);
+
+    final viewer = find.descendant(
+        of: find.byKey(Key('documentViewer-$ida')),
+        matching: find.byType(InteractiveViewer));
+    Matrix4 view() => tester
+        .widget<InteractiveViewer>(viewer)
+        .transformationController!
+        .value;
+    double scale() => view().getMaxScaleOnAxis();
+    final box = tester.getRect(viewer);
+    final at = box.center + const Offset(-60, -80);
+
+    Future<void> tapTwice() async {
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tapAt(at);
+      await tester.pumpAndSettle();
+    }
+
+    await tapTwice();
+    expect(scale(), moreOrLessEquals(2.5));
+    // The point tapped stays where it was.
+    final local = at - box.topLeft;
+    final t = view().getTranslation();
+    expect(Offset(t.x, t.y) + local * 2.5,
+        offsetMoreOrLessEquals(local, epsilon: 0.5));
+    expect(find.text('1 of 2'), findsOneWidget);
+    await tapTwice();
+    expect(scale(), moreOrLessEquals(1));
+
+    // Two taps too far apart in time: nothing.
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tapAt(at);
+    await tester.pumpAndSettle();
+    expect(scale(), moreOrLessEquals(1));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    Future<void> tapThenDrag(double dy) async {
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 120));
+      final finger = await tester.startGesture(at);
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(Offset(dy / 20, dy / 10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await tapThenDrag(150);
+    final dragged = scale();
+    expect(dragged, moreOrLessEquals(math.e, epsilon: 0.05));
+    expect(find.text('1 of 2'), findsOneWidget, reason: 'not swiped');
+    await tapThenDrag(-60);
+    expect(scale(), lessThan(dragged));
+    expect(scale(), greaterThan(1));
+    await tapThenDrag(-400);
+    expect(scale(), moreOrLessEquals(1), reason: 'not smaller than it fits');
+
+    // Still pinched.
+    final one = await tester.startGesture(box.center - const Offset(30, 0));
+    final two =
+        await tester.startGesture(box.center + const Offset(30, 0), pointer: 7);
+    for (var i = 0; i < 10; i++) {
+      await one.moveBy(const Offset(-6, 0));
+      await two.moveBy(const Offset(6, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await one.up();
+    await two.up();
+    await tester.pumpAndSettle();
+    expect(scale(), greaterThan(1.5));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tapTwice();
+    expect(scale(), moreOrLessEquals(1), reason: 'zoomed out again');
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Still a plain swipe to the next.
+    final swipe = await tester.startGesture(box.center);
+    for (var i = 0; i < 30; i++) {
+      await swipe.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await swipe.up();
+    await tester.pumpAndSettle();
+    expect(find.text('2 of 2'), findsOneWidget);
   });
 
   testWidgets(

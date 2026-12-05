@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:the_app/core/theme.dart';
@@ -70,8 +74,9 @@ class DocThumb extends ConsumerWidget {
   }
 }
 
-/// A document's pictures, full screen: swiped between, pinched to zoom,
-/// turned as they're set. Opens on [initial].
+/// A document's pictures, full screen: swiped between, pinched to zoom
+/// (or tapped twice: in and out; or tapped, then held and dragged: down
+/// in, up out), turned as they're set. Opens on [initial].
 class DocumentViewer extends StatefulWidget {
   final List<DocPicture> pictures;
   final int initial;
@@ -137,7 +142,9 @@ class _DocumentViewerState extends State<DocumentViewer> {
 }
 
 /// A picture pinched to zoom; dragged only while zoomed in (else the drag
-/// is the viewer's swipe). Tells [onZoomed] when that changes.
+/// is the viewer's swipe). Tapped twice, zoomed in there (or back out);
+/// tapped, then held and dragged, zoomed about that point, down in and
+/// up out. Tells [onZoomed] when zoomed in or not changes.
 class _Zoomable extends StatefulWidget {
   final Widget child;
   final ValueChanged<bool> onZoomed;
@@ -148,12 +155,34 @@ class _Zoomable extends StatefulWidget {
   State<_Zoomable> createState() => _ZoomableState();
 }
 
-class _ZoomableState extends State<_Zoomable> {
+class _ZoomableState extends State<_Zoomable>
+    with SingleTickerProviderStateMixin {
+  static const _maxScale = 6.0;
+
+  /// Tapped twice: zoomed in this far.
+  static const _tapScale = 2.5;
+
   final _transform = TransformationController();
+  late final AnimationController _glide;
+  Animation<Matrix4>? _towards;
   bool _zoomed = false;
+  Size _size = Size.zero;
+
+  // A held second tap's drag: where it started, and the view then.
+  Offset _focus = Offset.zero;
+  Matrix4 _from = Matrix4.identity();
+
+  @override
+  void initState() {
+    super.initState();
+    _glide = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 220))
+      ..addListener(_glided);
+  }
 
   @override
   void dispose() {
+    _glide.dispose();
     _transform.dispose();
     super.dispose();
   }
@@ -165,13 +194,187 @@ class _ZoomableState extends State<_Zoomable> {
     widget.onZoomed(zoomed);
   }
 
+  void _glided() {
+    final to = _towards;
+    if (to == null) return;
+    _transform.value = to.value;
+    _check();
+  }
+
+  /// [scale] about [focus] (a point on the screen), from the view
+  /// [from]: kept within 1 to [_maxScale], the picture's edges never in
+  /// from the screen's.
+  Matrix4 _zoomedAbout(Matrix4 from, Offset focus, double scale) {
+    final was = from.getMaxScaleOnAxis();
+    final to = scale.clamp(1.0, _maxScale);
+    final k = to / was;
+    final t = from.getTranslation();
+    // The point under the focus stays under it.
+    var x = focus.dx - (focus.dx - t.x) * k;
+    var y = focus.dy - (focus.dy - t.y) * k;
+    x = x.clamp(_size.width - _size.width * to, 0.0).toDouble();
+    y = y.clamp(_size.height - _size.height * to, 0.0).toDouble();
+    return Matrix4.identity()
+      ..translate(x, y)
+      ..scale(to, to, 1);
+  }
+
+  void _doubleTap(Offset at) {
+    _glide.stop();
+    final from = _transform.value.clone();
+    final to = _zoomed
+        ? Matrix4.identity()
+        : _zoomedAbout(Matrix4.identity(), at, _tapScale);
+    _towards = Matrix4Tween(begin: from, end: to)
+        .animate(CurvedAnimation(parent: _glide, curve: Curves.easeOut));
+    _glide.forward(from: 0);
+  }
+
+  void _dragStart(Offset at) {
+    _glide.stop();
+    _towards = null;
+    _focus = at;
+    _from = _transform.value.clone();
+  }
+
+  void _dragBy(double dy) {
+    final scale = _from.getMaxScaleOnAxis() * math.exp(dy / 150);
+    _transform.value = _zoomedAbout(_from, _focus, scale);
+    _check();
+  }
+
   @override
-  Widget build(BuildContext context) => InteractiveViewer(
-        transformationController: _transform,
-        maxScale: 6,
-        panEnabled: _zoomed,
-        onInteractionUpdate: (_) => _check(),
-        onInteractionEnd: (_) => _check(),
-        child: widget.child,
-      );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        _size = box.biggest;
+        return RawGestureDetector(
+          gestures: {
+            _TapThenDrag: GestureRecognizerFactoryWithHandlers<_TapThenDrag>(
+              () => _TapThenDrag(),
+              (r) => r
+                ..onDoubleTap = _doubleTap
+                ..onDragStart = _dragStart
+                ..onDragBy = _dragBy,
+            ),
+          },
+          child: InteractiveViewer(
+            transformationController: _transform,
+            maxScale: _maxScale,
+            panEnabled: _zoomed,
+            onInteractionStart: (_) => _glide.stop(),
+            onInteractionUpdate: (_) => _check(),
+            onInteractionEnd: (_) => _check(),
+            child: widget.child,
+          ),
+        );
+      });
+}
+
+/// A tap, then a second one soon after and near it: the second one is
+/// this recognizer's (not the picture's pan or the pages' swipe). Let go
+/// where it was, [onDoubleTap]; dragged, [onDragStart] then [onDragBy]
+/// with how far down it's gone (up is less than zero).
+class _TapThenDrag extends OneSequenceGestureRecognizer {
+  void Function(Offset at)? onDoubleTap;
+  void Function(Offset at)? onDragStart;
+  void Function(double dy)? onDragBy;
+
+  // The first tap: where it went down and up, and how long it counts.
+  Offset? _firstDown;
+  Offset? _tappedAt;
+  Timer? _waiting;
+
+  // The second, held: where, and whether it's become a drag.
+  Offset? _secondAt;
+  Offset? _secondLocal;
+  bool _dragging = false;
+  int? _pointer;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_pointer != null) {
+      // A second finger: a pinch, not this.
+      _forget();
+      resolve(GestureDisposition.rejected);
+      return;
+    }
+    final tapped = _tappedAt;
+    _pointer = event.pointer;
+    startTrackingPointer(event.pointer, event.transform);
+    if (tapped != null && (event.position - tapped).distance < kDoubleTapSlop) {
+      _waiting?.cancel();
+      _tappedAt = null;
+      _secondAt = event.position;
+      _secondLocal = event.localPosition;
+      _dragging = false;
+      resolve(GestureDisposition.accepted);
+    } else {
+      _tappedAt = null;
+      _firstDown = event.position;
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    final second = _secondAt;
+    if (event is PointerMoveEvent) {
+      if (second != null) {
+        final dy = event.position.dy - second.dy;
+        if (!_dragging && (event.position - second).distance > kTouchSlop) {
+          _dragging = true;
+          onDragStart?.call(_secondLocal!);
+        }
+        if (_dragging) onDragBy?.call(dy);
+      } else if (_firstDown != null &&
+          (event.position - _firstDown!).distance > kTouchSlop) {
+        // Moved: a swipe or a pan, no tap.
+        _forget();
+        resolve(GestureDisposition.rejected);
+        stopTrackingPointer(event.pointer);
+      }
+    } else if (event is PointerUpEvent) {
+      if (second != null) {
+        if (!_dragging) onDoubleTap?.call(_secondLocal!);
+        _forget();
+      } else if (_firstDown != null) {
+        _tappedAt = event.position;
+        _firstDown = null;
+        _waiting?.cancel();
+        _waiting = Timer(kDoubleTapTimeout, () => _tappedAt = null);
+        // Not claimed: the tap's anyone else's too.
+        resolve(GestureDisposition.rejected);
+      }
+      stopTrackingPointer(event.pointer);
+    } else if (event is PointerCancelEvent) {
+      _forget();
+      stopTrackingPointer(event.pointer);
+    }
+  }
+
+  void _forget() {
+    _firstDown = null;
+    _secondAt = null;
+    _secondLocal = null;
+    _dragging = false;
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    if (pointer == _pointer && _secondAt == null) {
+      _firstDown = null;
+    }
+    stopTrackingPointer(pointer);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) => _pointer = null;
+
+  @override
+  void dispose() {
+    _waiting?.cancel();
+    super.dispose();
+  }
+
+  @override
+  String get debugDescription => 'tap then drag';
 }

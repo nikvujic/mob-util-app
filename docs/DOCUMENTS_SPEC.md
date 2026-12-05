@@ -39,8 +39,10 @@ its pictures (**Set barcode**: pick a picture, crop).
   after changes, a new empty item discarded; the pull-down reach space at
   the top; actions at the bottom on the hand's side.
 - **Pictures** in a row of thumbnails: a tap opens the picture full screen
-  (pinch to zoom, swipe between pictures); holding one offers *Rotate*,
-  *Download* and *Delete*; the handle reorders them.
+  (pinch to zoom; tap twice to zoom in there and back out; tap, then
+  hold and drag, down to zoom in and up to zoom out; swipe between
+  pictures); holding one offers *Rotate*, *Download* and *Delete*; the
+  handle reorders them.
 - **Download** saves a copy of the picture to the phone's gallery (a copy
   outside the app's protection, by choice).
 - **Show barcode** (Barcode, Ticket): the cropped barcode full screen,
