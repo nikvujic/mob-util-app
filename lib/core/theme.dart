@@ -820,6 +820,10 @@ abstract final class PipHouseColours {
   static const sand = [Color(0xFFE2C886), Color(0xFFD6BA76), Color(0xFFECD69A)];
   static const sandDark = Color(0xFFB4965C);
   static const wetSand = Color(0xFFC4B080);
+  // A hole dug in it: its far wall in shade, deeper down darker.
+  static const holeWall = Color(0xFF9C7F4E);
+  static const holeDeep = Color(0xFF7C6340);
+  static const holeLip = Color(0xFFF4E2AE);
   static const seaDeep = Color(0xFF24649F);
   static const seaShallow = Color(0xFF6AB4D2);
   static const seaGlint = Color(0xFFDCF0FA);

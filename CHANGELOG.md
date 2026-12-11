@@ -6,6 +6,14 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.14.1] - 2026-12-11
+
+### Fixed
+- **Pip at the beach**: the hole he digs is redrawn. It was a flat box
+  half below the bottom of the scene; now it's an oval in the sand he
+  stands on, with a lit far lip, its far wall in shade and a damp floor,
+  growing deeper and darker as he digs.
+
 ## [2.14.0] - 2026-12-05
 
 ### Added

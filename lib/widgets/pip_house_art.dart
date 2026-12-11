@@ -973,11 +973,61 @@ class PipHouseArt {
     }
   }
 
-  /// His bucket on the sand, and the hole he's dug, [dug] deep (0 to 1).
+  /// The hole in the sand as he digs, shallow to deep: seen from above
+  /// at a slant, an oval ('l' its lit far lip, 'D' its far wall deep in
+  /// shade, 'W' the wall, 'F' the damp floor, 'd' the near edge's shade).
+  static const holes = [
+    [
+      '...lllllll...',
+      '.llWWWWWWWll.',
+      'lFFFFFFFFFFFl',
+      '.dFFFFFFFFFd.',
+      '...ddddddd...',
+    ],
+    [
+      '...lllllll...',
+      '.llDDDDDDDll.',
+      'lWWWWWWWWWWWl',
+      '.dFFFFFFFFFd.',
+      '...ddddddd...',
+    ],
+    [
+      '...lllllllll...',
+      '.llDDDDDDDDDll.',
+      'lDDDDDDDDDDDDDl',
+      'lWWWWWWWWWWWWWl',
+      '.dFFFFFFFFFFFd.',
+      '...ddddddddd...',
+    ],
+  ];
+
+  /// His bucket on the sand, and the hole he's dug, [dug] deep (0 to 1),
+  /// its left edge at [x], its near edge on the [ground] ([holes] by how
+  /// deep).
   void bucketAndHole(double x, double ground, double dug) {
-    final d = (2 + 4 * dug).round();
-    rect(x, ground - 1, x + 12, ground - 1 + d, PipHouseColours.sandDark);
-    rect(x + 1, ground, x + 11, ground - 1 + d, PipHouseColours.wetSand);
+    final stage = math.min(2, (dug * 3).floor());
+    final floor = Color.lerp(
+        PipHouseColours.wetSand, PipHouseColours.holeWall, 0.25 * stage)!;
+    final colours = {
+      'l': PipHouseColours.holeLip,
+      'D': PipHouseColours.holeDeep,
+      'W': PipHouseColours.holeWall,
+      'F': floor,
+      'd': PipHouseColours.sandDark,
+    };
+    void draw(List<String> rows, double left, double top) {
+      for (var r = 0; r < rows.length; r++) {
+        for (var i = 0; i < rows[r].length; i++) {
+          final c = colours[rows[r][i]];
+          if (c != null) put(left + i, top + r, c);
+        }
+      }
+    }
+
+    // On the sand he stands on, its near edge where his feet are (below
+    // that, the room's bottom cut it off).
+    final hole = holes[stage];
+    draw(hole, x, ground - hole.length + 1);
     rect(x + 18, ground - 7, x + 26, ground, PipHouseColours.bucket);
     rect(x + 17, ground - 8, x + 27, ground - 8, PipHouseColours.bucketRim);
   }

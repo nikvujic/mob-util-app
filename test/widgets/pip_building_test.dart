@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_app/core/pip_house.dart';
 import 'package:the_app/core/pip_quest.dart';
@@ -126,5 +128,68 @@ void main() {
             reason: 'column $x open at row $y (its top at $top)');
       }
     }
+  });
+
+  group("the beach: the hole he digs", () {
+    const ground = 112.0, x = 40.0;
+    Map<(int, int), Color> hole(double dug) {
+      final dots = <(int, int), Color>{};
+      PipHouseArt((px, py, c, [w = 1, h = 1]) {
+        for (var i = 0; i < w; i++) {
+          for (var j = 0; j < h; j++) {
+            dots[((px + i).round(), (py + j).round())] = c;
+          }
+        }
+      }).bucketAndHole(x, ground, dug);
+      return dots;
+    }
+
+    const shade = [PipHouseColours.holeWall, PipHouseColours.holeDeep];
+
+    test(
+        'on the sand he stands on, none of it below his feet (the room\'s '
+        'bottom cut it off); its near edge where they are', () {
+      for (final dug in [0.0, 0.5, 1.0]) {
+        final dots = hole(dug);
+        expect(dots.keys.every((p) => p.$2 <= ground), isTrue,
+            reason: 'dug $dug');
+        expect(
+            dots.entries.where((e) =>
+                e.key.$2 == ground && e.value == PipHouseColours.sandDark),
+            isNotEmpty);
+      }
+    });
+
+    test(
+        'an oval, not a box: its corners left sand; its far lip lit, its '
+        'far wall in shade above the floor', () {
+      final dots = hole(0.5);
+      final inHole = dots.keys.where((p) => p.$1 < x + 16).toList();
+      final left = inHole.map((p) => p.$1).reduce((a, b) => a < b ? a : b);
+      final right = inHole.map((p) => p.$1).reduce((a, b) => a > b ? a : b);
+      final top = inHole.map((p) => p.$2).reduce((a, b) => a < b ? a : b);
+      for (final corner in [
+        (left, top),
+        (right, top),
+        (left, ground.toInt()),
+        (right, ground.toInt())
+      ]) {
+        expect(dots.containsKey(corner), isFalse, reason: 'corner $corner');
+      }
+      final mid = ((left + right) / 2).round();
+      expect(dots[(mid, top)], PipHouseColours.holeLip);
+      expect(shade, contains(dots[(mid, top + 1)]));
+      expect(dots[(mid, ground.toInt() - 1)], isNot(isIn(shade)),
+          reason: 'its floor');
+    });
+
+    test('deeper as he digs: more of its wall in shade, wider', () {
+      int shaded(double dug) =>
+          hole(dug).values.where((c) => shade.contains(c)).length;
+      expect(shaded(0.5), greaterThan(shaded(0.1)));
+      expect(shaded(1), greaterThan(shaded(0.5)));
+      expect(hole(1).values.contains(PipHouseColours.holeDeep), isTrue);
+      expect(hole(0.1).values.contains(PipHouseColours.holeDeep), isFalse);
+    });
   });
 }
