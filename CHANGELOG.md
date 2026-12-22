@@ -6,6 +6,13 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.14.2] - 2026-12-22
+
+### Fixed
+- **Notes**: holding an empty row (or spaces) gives a cursor there with
+  *Paste*. It picked the row's invisible line break instead, two handles
+  on one spot, and pasting replaced that break, joining the rows.
+
 ## [2.14.1] - 2026-12-11
 
 ### Fixed

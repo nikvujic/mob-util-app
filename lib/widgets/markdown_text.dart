@@ -30,6 +30,27 @@ class MarkdownEditingController extends TextEditingController {
     decoration: TextDecoration.none,
   );
 
+  /// A selection of only blank (spaces, an empty row's line break) isn't
+  /// kept: a cursor at its start instead. A hold on an empty row picked
+  /// its line break, two handles on one spot, and Paste then put the
+  /// text in place of the break, joining the rows; Android's own fields
+  /// give a cursor there, with Paste. Only when nothing else changes (the
+  /// text edited is left as it is), and never all of the text (Select
+  /// all of a note of empty rows).
+  @override
+  set value(TextEditingValue next) {
+    final selection = next.selection;
+    if (next.text == text &&
+        selection.isValid &&
+        !selection.isCollapsed &&
+        !(selection.start == 0 && selection.end == next.text.length) &&
+        selection.textInside(next.text).trim().isEmpty) {
+      next = next.copyWith(
+          selection: TextSelection.collapsed(offset: selection.start));
+    }
+    super.value = next;
+  }
+
   bool _editing = false;
 
   /// Whether the user is typing in the field (it has focus): then the
