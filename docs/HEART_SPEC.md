@@ -5,7 +5,7 @@ were taken, and shows how they're going: the latest ones, a colour-coded
 calendar and graphs.
 
 Status: **draft**. *Required* was asked for; *Proposed* is a suggestion,
-open to change; section 10 lists what's to be decided first.
+open to change; *Decided* was a question, now answered (section 10).
 
 ## 1. A measurement
 
@@ -21,25 +21,27 @@ open to change; section 10 lists what's to be decided first.
   a note alone don't make a measurement.
 - **Proposed:** what's accepted: upper 50 to 300, lower 20 to 200 and
   below the upper, pulse 20 to 300. Anything else is said under its field
-  and isn't saved. No time in the future.
+  and isn't saved. No time in the future, but for what rounding gives
+  (section 5: at most 15 minutes ahead).
 
 ## 2. Colours
 
 The colour is for reading the numbers at a glance; it isn't a diagnosis.
 A measurement's blood pressure and its pulse each have their own colour.
 
-**Blood pressure (proposed: the European bands).** The worse of the two
-numbers decides.
+**Blood pressure (decided: the American bands, AHA/ACC).** The worse of
+the two numbers decides.
 
 | Band | Upper | | Lower | Colour |
 |---|---|---|---|---|
 | Low | under 90 | or | under 60 | blue |
-| Good | under 130 | and | under 85 | green |
-| High-normal | 130 to 139 | or | 85 to 89 | yellow |
-| High | 140 to 159 | or | 90 to 99 | orange |
-| Very high | 160 and up | or | 100 and up | red |
+| Normal | under 120 | and | under 80 | green |
+| Elevated | 120 to 129 | and | under 80 | yellow |
+| High, stage 1 | 130 to 139 | or | 80 to 89 | orange |
+| High, stage 2 | 140 and up | or | 90 and up | red |
 
-- If one number is low and the other is high, the high one decides.
+- If one number is low and the other is elevated or high, the higher band
+  decides. (Low isn't one of the guideline's bands: proposed.)
 - **Proposed:** over 180 or over 120, the measurement also says: "Very
   high. Rest a few minutes and measure again. If it stays this high, call
   a doctor; with chest pain, shortness of breath, weakness, numbness, or
@@ -57,8 +59,8 @@ numbers decides.
 
 - A band is always named as well as coloured, so it can be read without
   telling the colours apart.
-- To check against the guidelines' own tables when built: the bands' exact
-  limits, and the pulse's.
+- To check against a clinical source when built: the low band and the
+  pulse's limits.
 
 ## 3. The page (Hub → Heart)
 
@@ -104,11 +106,13 @@ numbers decides.
 - Upper, lower and pulse side by side with a number keyboard; a full
   number moves on to the next field. Then palpitations, the note, and when.
 - **When (required):** now by default; the date and the time can each be
-  changed. **Round** takes the time to the half hour (13:13 to 13:00,
-  15:36 to 15:30); tapped again, back to the exact time.
+  changed. **Round** takes the time to the nearest half hour (13:13 to
+  13:00, 13:20 to 13:30, 15:36 to 15:30; halfway goes up, and past
+  midnight the date moves too); tapped again, back to the exact time. A
+  measurement rounded a little ahead of now reads *Just now*.
 - **The pulse, shown (required):** once it's in, a heart beats at that
   speed, in its band's colour.
-- **The blood pressure, shown (required: "something cool"):** proposed, a
+- **The blood pressure, shown (required; decided):** a
   round **cuff gauge**: its needle pumps up past the upper number, then
   sinks, ticking with the heartbeat between the upper and the lower
   number, as in a real reading; the stretch between them stays lit in the
@@ -141,19 +145,18 @@ numbers decides.
 
 ## 9. Not in the first version (proposed)
 
+- Reminders to measure (decided: not now).
 - A summary to show or send to a doctor (a PDF or text).
 - Reading from a Bluetooth monitor, or Health Connect.
 - Marking a measurement as after exercise, or which arm.
 - Medicine doses on the graph.
 
-## 10. To decide
+## 10. Decided
 
-1. The blood pressure bands: European (as above) or American (high from
-   130/80).
-2. Rounding: always down (13:20 to 13:00, never in the future) or to the
-   nearest half hour (13:20 to 13:30). Both examples given fit either.
-3. A reminder to measure, at set times, now, later or not at all.
-4. The blood pressure visual: the cuff gauge or something else.
+1. The blood pressure bands: American.
+2. Rounding: to the nearest half hour.
+3. Reminders to measure: not in the first version.
+4. The blood pressure visual: the cuff gauge.
 
 ## 11. Build order
 
