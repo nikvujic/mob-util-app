@@ -1,0 +1,165 @@
+# Heart (blood pressure and pulse): spec
+
+A Hub page that keeps blood pressure and pulse readings, with when they
+were taken, and shows how they're going: the latest ones, a colour-coded
+calendar and graphs.
+
+Status: **draft**. *Required* was asked for; *Proposed* is a suggestion,
+open to change; section 10 lists what's to be decided first.
+
+## 1. A measurement
+
+| Field | Notes |
+|---|---|
+| **Blood pressure** | Upper (systolic) and lower (diastolic), mmHg. Both or neither: one alone says little. |
+| **Pulse** | Beats a minute. |
+| **Palpitations** | A check: felt or not. |
+| **Note** | Any text. |
+| **When** | Date and time, to the minute; now by default. |
+
+- **Required:** at least one of blood pressure and pulse. Palpitations or
+  a note alone don't make a measurement.
+- **Proposed:** what's accepted: upper 50 to 300, lower 20 to 200 and
+  below the upper, pulse 20 to 300. Anything else is said under its field
+  and isn't saved. No time in the future.
+
+## 2. Colours
+
+The colour is for reading the numbers at a glance; it isn't a diagnosis.
+A measurement's blood pressure and its pulse each have their own colour.
+
+**Blood pressure (proposed: the European bands).** The worse of the two
+numbers decides.
+
+| Band | Upper | | Lower | Colour |
+|---|---|---|---|---|
+| Low | under 90 | or | under 60 | blue |
+| Good | under 130 | and | under 85 | green |
+| High-normal | 130 to 139 | or | 85 to 89 | yellow |
+| High | 140 to 159 | or | 90 to 99 | orange |
+| Very high | 160 and up | or | 100 and up | red |
+
+- If one number is low and the other is high, the high one decides.
+- **Proposed:** over 180 or over 120, the measurement also says: "Very
+  high. Rest a few minutes and measure again. If it stays this high, call
+  a doctor; with chest pain, shortness of breath, weakness, numbness, or
+  trouble seeing or speaking, call emergency services." Shown on the
+  form and on the measurement, never as a dialog in the way.
+
+**Pulse at rest (proposed).**
+
+| Band | Beats a minute | Colour |
+|---|---|---|
+| Low | under 50 | blue |
+| Good | 50 to 100 | green |
+| Raised | 101 to 120 | orange |
+| High | over 120 | red |
+
+- A band is always named as well as coloured, so it can be read without
+  telling the colours apart.
+- To check against the guidelines' own tables when built: the bands' exact
+  limits, and the pulse's.
+
+## 3. The page (Hub → Heart)
+
+- **The banner, on top (required).** The latest blood pressure and the
+  latest pulse, large, each with its band and how long ago it was (they
+  may be from different measurements); under them the last 7 days' average
+  of each, and how many times palpitations were felt.
+- **Stats (required):** a button on the banner opens it into the full
+  stats (section 4) in the same place; the same button, or back, closes it.
+- **The days (required):** under the banner, a card per day with
+  measurements, newest first: *Today*, *Yesterday*, then the date. Each
+  measurement is a row: the time, blood pressure, pulse (each in its
+  colour), a mark for palpitations and one for a note. Tapping a row opens
+  it. Days are built as they scroll into view.
+- **Two buttons (required):** **+** (a new measurement) and **History**.
+- Empty: a hint ("Add a reading to start keeping track").
+
+## 4. Stats
+
+- **What's shown:** a switch between *Blood pressure* and *Pulse*, for the
+  calendar and the graph alike.
+- **Calendar (required):** a month as in Medicine (Monday first, older
+  months to the left), each day in its colour, a dot on days with
+  palpitations. **Proposed:** a day with several measurements takes its
+  worst one's colour. Tapping a day lists its measurements under it.
+- **Graph (required):** over 7 days, 30 days, 3 months, a year or all.
+  Blood pressure as a bar from lower to upper, pulse as a line, the bands
+  faint behind. **Proposed:** each measurement up to 30 days; beyond that
+  the day's (then the week's) average. Tapping a point says its numbers.
+- **Numbers (proposed)** for the same period: average, lowest and highest;
+  how many measurements were in each band, as one coloured strip; morning
+  (before 12:00) against evening (from 18:00).
+- Drawn in the app, with no new dependency.
+
+## 5. The form (new, and editing)
+
+- **Required:** the same rules as the app's other forms: saved as it's
+  filled in once it holds a blood pressure or a pulse, back asks *Save* or
+  *Discard* after changes, leaving any other way keeps it; a new one with
+  neither is dropped. **Proposed:** with only one of the two blood
+  pressure numbers in, back says that the other is missing rather than
+  dropping it silently.
+- Upper, lower and pulse side by side with a number keyboard; a full
+  number moves on to the next field. Then palpitations, the note, and when.
+- **When (required):** now by default; the date and the time can each be
+  changed. **Round** takes the time to the half hour (13:13 to 13:00,
+  15:36 to 15:30); tapped again, back to the exact time.
+- **The pulse, shown (required):** once it's in, a heart beats at that
+  speed, in its band's colour.
+- **The blood pressure, shown (required: "something cool"):** proposed, a
+  round **cuff gauge**: its needle pumps up past the upper number, then
+  sinks, ticking with the heartbeat between the upper and the lower
+  number, as in a real reading; the stretch between them stays lit in the
+  band's colour.
+- With the phone's animations off, both are still pictures. They stop when
+  the page isn't in view.
+
+## 6. A measurement's page
+
+- **Required:** tapping a measurement anywhere (the days, History, the
+  stats) opens it: the same form, filled in, with **Delete** at the end
+  (asked first, with Undo).
+
+## 7. History
+
+- **Required:** every measurement, newest first; tapping one opens it.
+- **Proposed**, so that it isn't the main page's list again: one compact
+  row each under month headings, with a filter: *All*, *Blood pressure*,
+  *Pulse*, *Palpitations*, *With a note*.
+
+## 8. Data
+
+- `heart.json` (version 1): a list of
+  `{id, at, systolic?, diastolic?, pulse?, palpitations, note}`. Bands are
+  worked out when shown, never stored, so changing them recolours
+  everything. `at` is the local date and time, as read on the clock.
+- As every Hub page: a lock of its own, Clear data, backups (version 35,
+  with frozen fixtures; an older backup leaves the page as it is), and
+  *Restore part of a backup*.
+
+## 9. Not in the first version (proposed)
+
+- A summary to show or send to a doctor (a PDF or text).
+- Reading from a Bluetooth monitor, or Health Connect.
+- Marking a measurement as after exercise, or which arm.
+- Medicine doses on the graph.
+
+## 10. To decide
+
+1. The blood pressure bands: European (as above) or American (high from
+   130/80).
+2. Rounding: always down (13:20 to 13:00, never in the future) or to the
+   nearest half hour (13:20 to 13:30). Both examples given fit either.
+3. A reminder to measure, at set times, now, later or not at all.
+4. The blood pressure visual: the cuff gauge or something else.
+
+## 11. Build order
+
+Each step complete and released on its own, with tests:
+
+1. The model, storage, bands, backups, lock and Clear data; the page with
+   its banner and days; the form; a measurement's page; History.
+2. The beating heart and the blood pressure visual.
+3. Stats: the calendar, the graph and the numbers.
