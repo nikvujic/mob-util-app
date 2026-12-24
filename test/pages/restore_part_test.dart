@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_app/data/backup.dart';
+import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/note.dart';
+import 'package:the_app/models/people.dart';
 import 'package:the_app/models/shop_item.dart';
+import 'package:the_app/providers/heart_provider.dart';
 import 'package:the_app/providers/notes_provider.dart';
 import 'package:the_app/providers/shop_provider.dart';
 
@@ -116,5 +119,38 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(container.read(notesProvider).map((n) => n.title), ['Current note']);
+  });
+
+  testWidgets('a measurement or a person still here: said to be left as is',
+      (tester) async {
+    final heart = HeartBook([
+      HeartReading(id: 'h', at: DateTime(2026, 10, 7, 8), pulse: 60),
+    ]);
+    final people = PeopleBook(people: [Person(id: 'p', name: 'Ana')]);
+    final files = FakeBackupFiles()
+      ..toPick = Uint8List.fromList(utf8.encode(Backup(
+        createdAt: DateTime(2026, 10, 8),
+        appVersion: '1',
+        notes: const [],
+        shopItems: const [],
+        people: people,
+        heart: heart,
+      ).encode()));
+    container = await pumpApp(tester, backupFiles: files, people: people);
+    container.read(heartProvider.notifier).replaceAll(heart);
+    await openMenu(tester);
+    await tester.tap(find.text('Backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore part of a backup'));
+    await tester.pumpAndSettle();
+    expect(find.text('60 bpm'), findsOneWidget);
+    expect(find.textContaining('Also in the app: left as it is'),
+        findsNWidgets(2));
+    await tester.tap(find.text('60 bpm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore 1'));
+    await tester.pumpAndSettle();
+    expect(container.read(heartProvider).readings, hasLength(1));
+    expect(find.textContaining('1 left out'), findsOneWidget);
   });
 }

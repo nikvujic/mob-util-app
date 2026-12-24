@@ -33,6 +33,7 @@ void main() {
       'assets/icons/people.svg', //
       'assets/icons/converter.svg',
       'assets/icons/documents.svg', //
+      'assets/icons/heart.svg',
       'assets/icons/pip.svg', // hatched
     });
     expect(assets.toSet().length, assets.length, reason: 'each its own');
@@ -73,6 +74,7 @@ void main() {
       HubTool.people, //
       HubTool.converter, //
       HubTool.documents, //
+      HubTool.heart,
     ]);
   });
 
@@ -106,6 +108,7 @@ void main() {
         HubTool.people,
         HubTool.converter,
         HubTool.documents,
+        HubTool.heart,
       ]);
       expect(
         tester.getCenter(find.byTooltip('Placard')).dx,
@@ -146,6 +149,7 @@ void main() {
         HubTool.people,
         HubTool.converter,
         HubTool.documents,
+        HubTool.heart,
       ]);
       semantics.dispose();
     });
@@ -188,6 +192,7 @@ void main() {
         HubTool.people,
         HubTool.converter,
         HubTool.documents,
+        HubTool.heart,
       ]);
       semantics.dispose();
     });

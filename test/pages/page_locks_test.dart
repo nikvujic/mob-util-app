@@ -70,6 +70,9 @@ void main() {
   }
 
   testWidgets('Security: a switch per Hub page, under the Hub', (tester) async {
+    // Tall enough for the Hub and all its pages at once.
+    tester.view.physicalSize = const Size(2400, 3600);
+    addTearDown(tester.view.reset);
     await start(tester);
     await openSecurity(tester);
     await showMedicineLock(tester);
