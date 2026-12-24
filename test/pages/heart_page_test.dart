@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:the_app/core/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/hub_tool.dart';
 import 'package:the_app/pages/hub/heart.dart';
+import 'package:the_app/pages/hub/heart_visuals.dart';
 import 'package:the_app/providers/heart_provider.dart';
 import 'package:the_app/providers/section_data_provider.dart';
 
@@ -16,7 +18,14 @@ void main() {
   late DateTime now;
 
   Future<void> start(WidgetTester tester,
-      {List<HeartReading> readings = const []}) async {
+      {List<HeartReading> readings = const [], bool moving = false}) async {
+    // The heart beats on for ever: still, but where a test looks at it.
+    if (!moving) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    }
     now = DateTime(2026, 12, 24, 13, 20, 40);
     container = await pumpApp(tester, clock: () => now);
     container.read(heartProvider.notifier).replaceAll(HeartBook(readings));
@@ -83,7 +92,8 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.byKey(Key('reading-${r.id}')), findsOneWidget);
-    expect(find.text('Just now'), findsNWidgets(2));
+    expect(find.text('Last: 128/78 · 72 bpm, just now', findRichText: true),
+        findsOneWidget);
   });
 
   testWidgets('pulse alone is enough; Discard drops a new one', (tester) async {
@@ -199,37 +209,147 @@ void main() {
     expect(find.byKey(const Key('veryHigh')), findsOneWidget);
   });
 
-  testWidgets('the banner: the latest of each, and the last 7 days',
+  testWidgets('the banner: 7-day averages, against the week before',
       (tester) async {
-    await start(tester, readings: [morning, evening]);
-    final banner = find.byKey(const Key('heartBanner'));
-    Finder inBanner(String text) => find.descendant(
-        of: banner, matching: find.textContaining(text, findRichText: true));
-    expect(inBanner('118/76'), findsOneWidget);
-    expect(inBanner('104'), findsWidgets);
-    expect(inBanner('Today, 08:05'), findsOneWidget);
-    expect(inBanner('Yesterday, 21:30'), findsOneWidget);
-    expect(inBanner('average 130/82 mmHg · 104 bpm'), findsOneWidget);
-    expect(inBanner('felt 1 time'), findsOneWidget);
+    await start(tester, readings: [
+      morning,
+      evening,
+      HeartReading(
+          id: 'w',
+          at: DateTime(2026, 12, 16, 9),
+          upper: 134,
+          lower: 80,
+          pulse: 100),
+    ]);
+    Finder within(String key, String text) => find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.text(text, findRichText: true));
+    expect(within('bannerPressure', '130/82 mmHg'), findsOneWidget);
+    expect(within('bannerPressure', 'High, stage 1'), findsOneWidget);
+    expect(within('bannerPressure', '↓ 4 from week before'), findsOneWidget);
+    expect(within('bannerPulse', '104 bpm'), findsOneWidget);
+    expect(within('bannerPulse', '↑ 4 from week before'), findsOneWidget);
+    expect(find.text('Palpitations felt 1 time'), findsOneWidget);
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('YESTERDAY'), findsOneWidget);
-    // Each of its halves opens its own measurement.
-    await tester.tap(find.byKey(const Key('latestPulse')));
+    // The last one, a tap away.
+    expect(within('heartLast', 'Last: 118/76, today, 08:05'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('heartLast')));
     await tester.pumpAndSettle();
-    expect(find.text('Coffee'), findsOneWidget);
+    expect(find.text('118'), findsOneWidget);
+  });
+
+  testWidgets('the banner: a circle a day, in its worst colour',
+      (tester) async {
+    await start(tester, readings: [
+      morning,
+      evening,
+      // The same day as the evening, better: the worst stays.
+      HeartReading(id: 'g', at: DateTime(2026, 12, 23, 9), pulse: 60),
+      HeartReading(id: 'l', at: DateTime(2026, 12, 18, 9), pulse: 45),
+    ]);
+    Color? colour(int day) {
+      final box = tester.widget<Container>(find
+          .descendant(
+              of: find.byKey(Key('dayMark-$day')),
+              matching: find.byType(Container))
+          .first);
+      return (box.decoration! as BoxDecoration).color;
+    }
+
+    expect([
+      for (var d = 18; d <= 24; d++) colour(d)
+    ], [
+      HeartColours.low,
+      null,
+      null,
+      null,
+      null,
+      HeartColours.high,
+      HeartColours.good,
+    ]);
+    expect(find.byKey(const Key('dayMark-17')), findsNothing);
+  });
+
+  testWidgets('nothing this week: the latest instead, a tap opens it',
+      (tester) async {
+    await start(tester, readings: [
+      HeartReading(id: 'o', at: DateTime(2026, 12, 1, 9), pulse: 60),
+    ]);
+    expect(find.text('Nothing measured in the last 7 days'), findsOneWidget);
+    expect(find.text('7-day average'), findsNothing);
+    expect(find.text('Not measured yet'), findsOneWidget);
+    expect(find.byKey(const Key('heartLast')), findsNothing);
+    await tester.tap(find.byKey(const Key('bannerPulse')));
+    await tester.pumpAndSettle();
+    expect(appBarTitle('Measurement'), findsOneWidget);
   });
 
   testWidgets('"5 min ago" moves on while the page is open', (tester) async {
     await start(tester, readings: [
       HeartReading(id: 'p', at: DateTime(2026, 12, 24, 13, 15), pulse: 60),
     ]);
-    expect(find.text('5 min ago'), findsOneWidget);
+    Finder ago(int n) => find.textContaining('$n min ago', findRichText: true);
+    expect(ago(5), findsOneWidget);
     now = now.add(const Duration(minutes: 2));
     await tester.pump(const Duration(seconds: 31));
-    expect(find.text('7 min ago'), findsOneWidget);
+    expect(ago(7), findsOneWidget);
+  });
+
+  Future<void> frames(WidgetTester tester, Duration time) async {
+    const step = Duration(milliseconds: 20);
+    for (var t = Duration.zero; t < time; t += step) {
+      await tester.pump(step);
+    }
+  }
+
+  testWidgets('the heart beats at the pulse; the gauge plays once entered',
+      (tester) async {
+    await start(tester, moving: true);
+    await add(tester);
+    await tester.enterText(find.byKey(const Key('heartPulse')), '120');
+    await tester.pump();
+    final heart = tester.state<BeatingHeartState>(find.byType(BeatingHeart));
+    await frames(tester, const Duration(seconds: 10));
+    expect(heart.beats, inInclusiveRange(19, 20));
+    await tester.enterText(find.byKey(const Key('heartPulse')), '60');
+    final before = heart.beats;
+    await frames(tester, const Duration(seconds: 10));
+    expect(heart.beats - before, inInclusiveRange(9, 11));
+
+    await tester.enterText(find.byKey(const Key('heartUpper')), '128');
+    await tester.enterText(find.byKey(const Key('heartLower')), '78');
+    await tester.pump();
+    final gauge = tester.state<CuffGaugeState>(find.byType(CuffGauge));
+    expect(gauge.controller.isAnimating, isTrue);
+    await frames(tester, const Duration(seconds: 6));
+    expect(gauge.controller.value, 1);
+    await tester.tap(find.byType(CuffGauge));
+    await tester.pump();
+    expect(gauge.controller.isAnimating, isTrue, reason: 'again');
+  });
+
+  testWidgets('opened, or with animations off, the gauge shows as read',
+      (tester) async {
+    await start(tester, moving: true, readings: [morning]);
+    await tester.tap(find.byKey(const Key('reading-m')));
+    await tester.pumpAndSettle();
+    final gauge = tester.state<CuffGaugeState>(find.byType(CuffGauge));
+    expect(gauge.controller.value, 1);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.enterText(find.byKey(const Key('heartUpper')), '125');
+    await tester.enterText(find.byKey(const Key('heartPulse')), '70');
+    await tester.pumpAndSettle(); // settles: nothing moves
+    expect(gauge.controller.value, 1);
+    expect(find.byType(BeatingHeart), findsOneWidget);
   });
 
   testWidgets('delete asks, and Undo brings it back', (tester) async {
+    tester.view.physicalSize = const Size(2400, 3600);
+    addTearDown(tester.view.reset);
     await start(tester, readings: [morning, evening]);
     await tester.tap(find.byKey(const Key('reading-e')));
     await tester.pumpAndSettle();

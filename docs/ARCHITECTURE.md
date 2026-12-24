@@ -626,7 +626,11 @@ older ones, which leave the page as it is). `pages/hub/heart.dart` is the
 page (its days and History's rows are built lazily) and `ReadingRow`, a
 measurement's row anywhere; `heart_reading_page.dart` edits one: a part
 not finished (half a blood pressure, a number out of range) keeps what was
-saved of it, and `DiscardScope.handleBack` says so on back.
+saved of it, and `DiscardScope.handleBack` says so on back. `HeartLevel`
+is what both kinds of band come down to, for colours and a day's worst.
+`heart_visuals.dart` draws the form's beating heart and cuff gauge from the
+pure curves in `core/heart_beat.dart`. The heart never stops, so tests that
+settle turn animations off (`FakeAccessibilityFeatures`).
 
 His adventures: `core/pip_adventure.dart` has the rules
 (the 12:00–18:00 day out, registering 13:00–17:00, the break window,

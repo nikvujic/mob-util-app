@@ -4,7 +4,8 @@ A Hub page that keeps blood pressure and pulse readings, with when they
 were taken, and shows how they're going: the latest ones, a colour-coded
 calendar and graphs.
 
-Status: **step 1 built** (2.15.0; section 11). *Required* was asked for;
+Status: **steps 1 and 2 built** (2.15.0, 2.16.0;
+section 11). *Required* was asked for;
 *Proposed* is a suggestion, open to change; *Decided* was a question, now
 answered (section 10).
 
@@ -67,10 +68,17 @@ the two numbers decides.
 
 ## 3. The page (Hub → Heart)
 
-- **The banner, on top (required).** The latest blood pressure and the
-  latest pulse, large, each with its band and how long ago it was (they
-  may be from different measurements); under them the last 7 days' average
-  of each, and how many times palpitations were felt.
+- **The banner, on top (decided: the last 7 days, not the last
+  measurement, which the days under it show anyway).**
+  - The 7 days' average blood pressure and pulse, large, each with its
+    band, and how it moved from the 7 days before (the blood pressure by
+    its upper number; nothing measured then: not shown).
+  - A circle for each of the 7 days in its worst measurement's colour,
+    empty if not measured, with a dot for palpitations; how many times
+    they were felt.
+  - The last measurement in a line, with how long ago; a tap opens it.
+  - Blood pressure or pulse not measured in these days: its latest one
+    instead, with when.
 - **Stats (required):** a button on the banner opens it into the full
   stats (section 4) in the same place; the same button, or back, closes it.
 - **The days (required):** under the banner, a card per day with
@@ -120,7 +128,8 @@ the two numbers decides.
   round **cuff gauge**: its needle pumps up past the upper number, then
   sinks, ticking with the heartbeat between the upper and the lower
   number, as in a real reading; the stretch between them stays lit in the
-  band's colour.
+  band's colour. A tap plays it again; a measurement opened later shows
+  it as read.
 - With the phone's animations off, both are still pictures. They stop when
   the page isn't in view.
 
@@ -168,5 +177,5 @@ Each step complete and released on its own, with tests:
 
 1. (2.15.0) The model, storage, bands, backups, lock and Clear data; the page with
    its banner and days (the banner's stats button comes with step 3); the form; a measurement's page; History.
-2. The beating heart and the blood pressure visual.
+2. (2.16.0) The beating heart and the blood pressure visual.
 3. Stats: the calendar, the graph and the numbers.

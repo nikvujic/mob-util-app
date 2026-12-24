@@ -93,4 +93,25 @@ void main() {
     final none = book.lastDays(7, DateTime(2027, 3, 1));
     expect((none.count, none.upper, none.pulse), (0, null, null));
   });
+
+  test('the 7 days before: up to where the last 7 start', () {
+    final book = HeartBook([
+      at('x', DateTime(2026, 12, 10, 23, 59), pulse: 200),
+      at('a', DateTime(2026, 12, 11), pulse: 60),
+      at('b', DateTime(2026, 12, 17, 23, 59), pulse: 70),
+      at('y', DateTime(2026, 12, 18), pulse: 200),
+    ]);
+    final before = book.daysBefore(7, DateTime(2026, 12, 24, 12));
+    expect((before.count, before.pulse), (2, 65));
+  });
+
+  test("a measurement's level: the worse of its two", () {
+    HeartLevel level(int upper, int lower, int? pulse) =>
+        at('a', DateTime(2026), upper: upper, lower: lower, pulse: pulse).level;
+    expect(level(110, 70, 60), HeartLevel.normal);
+    expect(level(110, 70, 45), HeartLevel.low);
+    expect(level(125, 70, 45), HeartLevel.elevated);
+    expect(level(110, 70, 125), HeartLevel.high);
+    expect(level(135, 70, null), HeartLevel.raised);
+  });
 }

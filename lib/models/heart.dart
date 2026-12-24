@@ -1,15 +1,30 @@
+/// How far a measurement is from good, whatever was measured, for its
+/// colour: from best to worst.
+enum HeartLevel {
+  normal('Normal'),
+  low('Low'),
+  elevated('Elevated'),
+  raised('Raised'),
+  high('High');
+
+  const HeartLevel(this.label);
+
+  final String label;
+}
+
 /// How a blood pressure stands: the AHA/ACC bands, and low
 /// (`docs/HEART_SPEC.md`). From lowest to highest.
 enum PressureBand {
-  low('Low'),
-  normal('Normal'),
-  elevated('Elevated'),
-  stage1('High, stage 1'),
-  stage2('High, stage 2');
+  low('Low', HeartLevel.low),
+  normal('Normal', HeartLevel.normal),
+  elevated('Elevated', HeartLevel.elevated),
+  stage1('High, stage 1', HeartLevel.raised),
+  stage2('High, stage 2', HeartLevel.high);
 
-  const PressureBand(this.label);
+  const PressureBand(this.label, this.level);
 
   final String label;
+  final HeartLevel level;
 
   /// The band of [upper] over [lower]: the worse of the two numbers
   /// decides; low only if neither is above normal.
@@ -24,14 +39,15 @@ enum PressureBand {
 
 /// How a pulse at rest stands.
 enum PulseBand {
-  low('Low'),
-  normal('Normal'),
-  raised('Raised'),
-  high('High');
+  low('Low', HeartLevel.low),
+  normal('Normal', HeartLevel.normal),
+  raised('Raised', HeartLevel.raised),
+  high('High', HeartLevel.high);
 
-  const PulseBand(this.label);
+  const PulseBand(this.label, this.level);
 
   final String label;
+  final HeartLevel level;
 
   static PulseBand of(int pulse) => pulse < 50
       ? low
@@ -84,6 +100,13 @@ class HeartReading {
 
   /// Null without a pulse.
   PulseBand? get pulseBand => pulse == null ? null : PulseBand.of(pulse!);
+
+  /// The worse of its blood pressure's and its pulse's.
+  HeartLevel get level {
+    final a = pressureBand?.level ?? HeartLevel.normal;
+    final b = pulseBand?.level ?? HeartLevel.normal;
+    return a.index >= b.index ? a : b;
+  }
 
   /// Over 180 or over 120: to be measured again, and acted on if it stays.
   bool get isVeryHigh => hasPressure && veryHigh(upper!, lower!);
@@ -189,14 +212,28 @@ class HeartBook {
     return days;
   }
 
+  /// The measurements of [day].
+  List<HeartReading> on(DateTime day) => _between(
+      DateTime(day.year, day.month, day.day),
+      DateTime(day.year, day.month, day.day + 1));
+
+  List<HeartReading> _between(DateTime from, DateTime? until) => [
+        for (final r in readings)
+          if (!r.at.isBefore(from) && (until == null || r.at.isBefore(until)))
+            r,
+      ];
+
   /// The last [days] days, [today] among them (and one rounded a little
   /// into tomorrow).
-  HeartSummary lastDays(int days, DateTime today) {
-    final from = DateTime(today.year, today.month, today.day - days + 1);
-    final own = [
-      for (final r in readings)
-        if (!r.at.isBefore(from)) r,
-    ];
+  HeartSummary lastDays(int days, DateTime today) => _summary(
+      _between(DateTime(today.year, today.month, today.day - days + 1), null));
+
+  /// The [days] days before [lastDays]'.
+  HeartSummary daysBefore(int days, DateTime today) => _summary(_between(
+      DateTime(today.year, today.month, today.day - 2 * days + 1),
+      DateTime(today.year, today.month, today.day - days + 1)));
+
+  static HeartSummary _summary(List<HeartReading> own) {
     int? average(int? Function(HeartReading) of) {
       final values = [
         for (final r in own)

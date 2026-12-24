@@ -15,22 +15,13 @@ import 'package:the_app/widgets/bottom_actions.dart';
 import 'package:the_app/widgets/empty_state.dart';
 import 'package:the_app/widgets/pull_down_list.dart';
 
-extension PressureBandLook on PressureBand {
+extension HeartLevelLook on HeartLevel {
   Color get colour => switch (this) {
-        PressureBand.low => HeartColours.low,
-        PressureBand.normal => HeartColours.good,
-        PressureBand.elevated => HeartColours.elevated,
-        PressureBand.stage1 => HeartColours.raised,
-        PressureBand.stage2 => HeartColours.high,
-      };
-}
-
-extension PulseBandLook on PulseBand {
-  Color get colour => switch (this) {
-        PulseBand.low => HeartColours.low,
-        PulseBand.normal => HeartColours.good,
-        PulseBand.raised => HeartColours.raised,
-        PulseBand.high => HeartColours.high,
+        HeartLevel.normal => HeartColours.good,
+        HeartLevel.low => HeartColours.low,
+        HeartLevel.elevated => HeartColours.elevated,
+        HeartLevel.raised => HeartColours.raised,
+        HeartLevel.high => HeartColours.high,
       };
 }
 
@@ -48,20 +39,22 @@ String readingTime(DateTime at) => formatMinutes(at.hour * 60 + at.minute);
 
 /// How long ago [at] was: "Just now" (or rounded a little ahead),
 /// "5 min ago", "Today, 08:10", "Yesterday, 21:30", then the day.
-String readingAgo(DateTime at, DateTime now) {
+/// [inLine]: within a line ("just now", "today, 08:10").
+String readingAgo(DateTime at, DateTime now, {bool inLine = false}) {
+  String word(String w) => inLine ? w.toLowerCase() : w;
   final minutes = now.difference(at).inMinutes;
-  if (minutes < 1) return 'Just now';
+  if (minutes < 1) return word('Just now');
   if (minutes < 60) return '$minutes min ago';
   final time = readingTime(at);
   return switch (daysBetween(at, now)) {
-    0 => 'Today, $time',
-    1 => 'Yesterday, $time',
+    0 => '${word('Today')}, $time',
+    1 => '${word('Yesterday')}, $time',
     _ => '${formatDay(at, today: now)}, $time',
   };
 }
 
 /// Blood pressure and pulse (`docs/HEART_SPEC.md`): a banner with the
-/// latest of each and the last 7 days, then every day's measurements,
+/// last 7 days' averages, their days and the last measurement, then every day's measurements,
 /// newest first, built as they scroll into view. A tap on a measurement
 /// opens it; + makes one; History lists them all.
 class HeartPage extends ConsumerStatefulWidget {
@@ -161,9 +154,13 @@ class HeartHeading extends StatelessWidget {
       );
 }
 
-/// The latest blood pressure and pulse, large (each opens its
-/// measurement), and the last 7 days.
+/// The last 7 days: the average blood pressure and pulse, large, each
+/// against the 7 days before; a circle per day in its worst measurement's
+/// colour; and the last measurement (a tap opens it). One of the two not
+/// measured in these days shows its latest instead.
 class _Banner extends StatelessWidget {
+  static const _days = 7;
+
   final HeartBook book;
   final DateTime now;
 
@@ -172,13 +169,16 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final week = book.lastDays(_days, now);
+    final before = book.daysBefore(_days, now);
     final pressure = book.latestPressure;
     final pulse = book.latestPulse;
-    final week = book.lastDays(7, now);
-    final averages = [
-      if (week.upper != null) '${week.upper}/${week.lower} mmHg',
-      if (week.pulse != null) '${week.pulse} bpm',
-    ];
+    final last = book.readings.first;
+    final upper = week.upper ?? pressure?.upper;
+    final lower = week.lower ?? pressure?.lower;
+    final beats = week.pulse ?? pulse?.pulse;
+    final pressureBand = upper == null ? null : PressureBand.of(upper, lower!);
+    final pulseBand = beats == null ? null : PulseBand.of(beats);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Material(
@@ -194,80 +194,229 @@ class _Banner extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 3,
-                  child: _Latest(
-                    key: const Key('latestPressure'),
+                  child: _Figure(
+                    key: const Key('bannerPressure'),
                     title: 'Blood pressure',
-                    value: pressure == null
-                        ? null
-                        : '${pressure.upper}/${pressure.lower}',
+                    value: upper == null ? null : '$upper/$lower',
                     unit: 'mmHg',
-                    band: pressure?.pressureBand?.label,
-                    colour: pressure?.pressureBand?.colour,
-                    reading: pressure,
+                    band: pressureBand?.label,
+                    colour: pressureBand?.level.colour,
+                    average: week.upper,
+                    before: before.upper,
+                    latest: pressure,
                     now: now,
                   ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: _Latest(
-                    key: const Key('latestPulse'),
+                  child: _Figure(
+                    key: const Key('bannerPulse'),
                     title: 'Pulse',
-                    value: pulse == null ? null : '${pulse.pulse}',
+                    value: beats == null ? null : '$beats',
                     unit: 'bpm',
-                    band: pulse?.pulseBand?.label,
-                    colour: pulse?.pulseBand?.colour,
-                    reading: pulse,
+                    band: pulseBand?.label,
+                    colour: pulseBand?.level.colour,
+                    average: week.pulse,
+                    before: before.pulse,
+                    latest: pulse,
                     now: now,
                   ),
                 ),
               ],
             ),
-            Divider(height: 1, color: colors.divider),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              child: Text(
-                key: const Key('heartWeek'),
-                week.count == 0
-                    ? 'Nothing measured in the last 7 days'
-                    : 'Last 7 days: average ${averages.join(' · ')}'
-                        '${week.palpitations == 0 ? '' : '\nPalpitations '
-                            'felt ${countOf(week.palpitations, 'time', 'times')}'}',
-                style: TextStyle(color: colors.textSecondary, height: 1.4),
+            if (week.count == 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: Text(
+                  'Nothing measured in the last $_days days',
+                  style: TextStyle(color: colors.textSecondary),
+                ),
+              )
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                child: Row(
+                  children: [
+                    for (var i = _days - 1; i >= 0; i--)
+                      Expanded(
+                        child: _DayMark(
+                          day: addDays(dayOf(now), -i),
+                          readings: book.on(addDays(dayOf(now), -i)),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
+              if (week.palpitations > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Row(
+                    children: [
+                      const _Dot(),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Palpitations felt '
+                          '${countOf(week.palpitations, 'time', 'times')}',
+                          style: TextStyle(
+                              color: colors.textSecondary, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Divider(height: 1, color: colors.divider),
+              InkWell(
+                key: const Key('heartLast'),
+                onTap: () => openHeartPage(
+                    context, HeartReadingPage(readingId: last.id)),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  alignment: Alignment.centerLeft,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: _lastLine(context, last),
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  Widget _lastLine(BuildContext context, HeartReading r) {
+    TextSpan number(String text, HeartLevel level) => TextSpan(
+          text: text,
+          style: TextStyle(color: level.colour, fontWeight: FontWeight.w600),
+        );
+    return Text.rich(
+      TextSpan(
+        style: TextStyle(color: context.colors.textSecondary),
+        children: [
+          const TextSpan(text: 'Last: '),
+          if (r.pressureBand case final band?)
+            number('${r.upper}/${r.lower}', band.level),
+          if (r.hasPressure && r.pulse != null) const TextSpan(text: ' · '),
+          if (r.pulseBand case final band?)
+            number('${r.pulse} bpm', band.level),
+          TextSpan(text: ', ${readingAgo(r.at, now, inLine: true)}'),
+        ],
+      ),
+    );
+  }
 }
 
-class _Latest extends StatelessWidget {
+/// The mark of palpitations on a day.
+class _Dot extends StatelessWidget {
+  const _Dot();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 6,
+        height: 6,
+        decoration: BoxDecoration(
+          color: context.colors.textPrimary,
+          shape: BoxShape.circle,
+        ),
+      );
+}
+
+/// One of the last days: its weekday's letter, and its number in a circle
+/// of its worst measurement's colour (none: empty), a dot under it for
+/// palpitations.
+class _DayMark extends StatelessWidget {
+  final DateTime day;
+  final List<HeartReading> readings;
+
+  const _DayMark({required this.day, required this.readings});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final level = readings.isEmpty
+        ? null
+        : readings
+            .map((r) => r.level)
+            .reduce((a, b) => a.index >= b.index ? a : b);
+    final palpitations = readings.any((r) => r.palpitations);
+    return Semantics(
+      label: '${formatDayLong(day)}: ${level?.label ?? 'not measured'}'
+          '${palpitations ? ', palpitations' : ''}',
+      excludeSemantics: true,
+      child: Column(
+        key: Key('dayMark-${day.day}'),
+        children: [
+          Text(
+            weekdayShort(day).substring(0, 1),
+            style: TextStyle(color: colors.textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: level?.colour,
+              shape: BoxShape.circle,
+              border: level == null
+                  ? Border.all(color: colors.divider, width: 1.5)
+                  : null,
+            ),
+            child: FittedBox(
+              child: Text(
+                '${day.day}',
+                style: TextStyle(
+                  color: level == null ? colors.textMuted : colors.background,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(height: 6, child: palpitations ? const _Dot() : null),
+        ],
+      ),
+    );
+  }
+}
+
+/// A large number of the banner: the 7 days' [average] with how it moved
+/// from [before], or, nothing measured in them, the [latest] (a tap opens
+/// it).
+class _Figure extends StatelessWidget {
   final String title;
   final String? value;
   final String unit;
   final String? band;
   final Color? colour;
-  final HeartReading? reading;
+  final int? average;
+  final int? before;
+  final HeartReading? latest;
   final DateTime now;
 
-  const _Latest({
+  const _Figure({
     super.key,
     required this.title,
     required this.value,
     required this.unit,
     required this.band,
     required this.colour,
-    required this.reading,
+    required this.average,
+    required this.before,
+    required this.latest,
     required this.now,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final r = reading;
+    final small = TextStyle(color: colors.textMuted, fontSize: 12);
+    final r = latest;
+    final a = average, b = before;
     return InkWell(
-      onTap: r == null
+      onTap: r == null || a != null
           ? null
           : () => openHeartPage(context, HeartReadingPage(readingId: r.id)),
       child: Padding(
@@ -296,14 +445,7 @@ class _Latest extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                     children: [
-                      TextSpan(
-                        text: ' $unit',
-                        style: TextStyle(
-                          color: colors.textMuted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.normal,
-                        ),
-                      ),
+                      TextSpan(text: ' $unit', style: small),
                     ],
                   ),
                 ),
@@ -313,10 +455,23 @@ class _Latest extends StatelessWidget {
                 style: TextStyle(color: colour, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 2),
-              Text(
-                readingAgo(r.at, now),
-                style: TextStyle(color: colors.textMuted, fontSize: 12),
-              ),
+              if (a == null)
+                Text(readingAgo(r.at, now), style: small)
+              else ...[
+                Text('7-day average', style: small),
+                if (b != null)
+                  Text(
+                    a == b
+                        ? 'Same as week before'
+                        : '${a < b ? '↓' : '↑'} ${(a - b).abs()} '
+                            'from week before',
+                    semanticsLabel: a == b
+                        ? null
+                        : '${a < b ? 'Down' : 'Up'} ${(a - b).abs()} '
+                            'from the week before',
+                    style: small,
+                  ),
+              ],
             ],
           ],
         ),
@@ -440,7 +595,7 @@ class ReadingRow extends StatelessWidget {
                 context,
                 r.hasPressure ? '${r.upper}/${r.lower}' : null,
                 r.pressureBand?.label,
-                r.pressureBand?.colour,
+                r.pressureBand?.level.colour,
                 Icons.speed,
               ),
             ),
@@ -450,7 +605,7 @@ class ReadingRow extends StatelessWidget {
                 context,
                 r.pulse == null ? null : '${r.pulse}',
                 r.pulseBand?.label,
-                r.pulseBand?.colour,
+                r.pulseBand?.level.colour,
                 Icons.favorite,
               ),
             ),

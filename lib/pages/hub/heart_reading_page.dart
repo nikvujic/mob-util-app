@@ -7,6 +7,7 @@ import 'package:the_app/core/id.dart';
 import 'package:the_app/core/theme.dart';
 import 'package:the_app/models/heart.dart';
 import 'package:the_app/pages/hub/heart.dart';
+import 'package:the_app/pages/hub/heart_visuals.dart';
 import 'package:the_app/providers/heart_provider.dart';
 import 'package:the_app/widgets/confirm_dialog.dart';
 import 'package:the_app/widgets/danger_button.dart';
@@ -425,12 +426,41 @@ class _HeartReadingPageState extends ConsumerState<HeartReadingPage> {
                     ),
                   if (pressure != null)
                     _band('pressureBand', 'Blood pressure', pressure.label,
-                        pressure.colour),
+                        pressure.level.colour),
                   if (pulse != null)
-                    _band('pulseBand', 'Pulse', pulse.label, pulse.colour),
+                    _band(
+                        'pulseBand', 'Pulse', pulse.label, pulse.level.colour),
                   if (pressure != null &&
                       HeartReading.veryHigh(_upper.value!, _lower.value!))
                     const _VeryHigh(),
+                  if (pressure != null || pulse != null)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceEvenly,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 24,
+                        runSpacing: 8,
+                        children: [
+                          if (pressure != null)
+                            CuffGauge(
+                              upper: _upper.value!,
+                              lower: _lower.value!,
+                              pulse: _pulse.isFine ? _pulse.value : null,
+                              colour: pressure.level.colour,
+                              // Entered, not opened as it was.
+                              play: _upper.value != _original?.upper ||
+                                  _lower.value != _original?.lower,
+                            ),
+                          if (pulse != null)
+                            BeatingHeart(
+                              pulse: _pulse.value!,
+                              colour: pulse.level.colour,
+                            ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),

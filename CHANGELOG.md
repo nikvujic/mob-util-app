@@ -6,6 +6,22 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-24
+
+### Added
+- **Heart**: entering a pulse shows a heart beating at that speed.
+  Entering a blood pressure shows a cuff gauge taking it: pumped up, let
+  down with a tick at every heartbeat, the stretch between the two numbers
+  left lit in its colour (tap it to see it again). Both are still pictures
+  with the phone's animations off.
+
+### Changed
+- **Heart**: the top shows the last 7 days instead of repeating the last
+  measurement: the average blood pressure and pulse, how each moved from
+  the week before, and a circle per day in its worst measurement's colour,
+  with a dot for palpitations. The last measurement is a line under them;
+  with nothing measured in 7 days, the latest ones are shown.
+
 ## [2.15.0] - 2026-12-24
 
 ### Added
