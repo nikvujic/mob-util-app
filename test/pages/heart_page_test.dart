@@ -347,6 +347,145 @@ void main() {
     expect(find.byType(BeatingHeart), findsOneWidget);
   });
 
+  group('stats', () {
+    Future<void> open(WidgetTester tester, List<HeartReading> readings) async {
+      tester.view.physicalSize = const Size(1200, 5400);
+      addTearDown(tester.view.reset);
+      await start(tester, readings: readings);
+      await tapKey(tester, 'openStats');
+    }
+
+    Finder within(String key, String text) =>
+        find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
+
+    Color? colour(WidgetTester tester, String day) =>
+        (tester.widget<Container>(find.byKey(Key('heartDay-$day'))).decoration!
+                as BoxDecoration)
+            .color;
+
+    /// Without scrolling to it, which would turn the calendar's page too.
+    Future<void> tapDay(WidgetTester tester, String day) async {
+      await tester.tap(find.byKey(Key('heartDay-$day')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('open in the banner\'s place; the button or back closes them',
+        (tester) async {
+      await open(tester, [morning]);
+      expect(find.byKey(const Key('heartStats')), findsOneWidget);
+      expect(find.byKey(const Key('heartBanner')), findsNothing);
+      await tapKey(tester, 'closeStats');
+      expect(find.byKey(const Key('heartBanner')), findsOneWidget);
+      await tapKey(tester, 'openStats');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('heartBanner')), findsOneWidget);
+      expect(appBarTitle('Heart'), findsOneWidget, reason: 'still here');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(appBarTitle('Heart'), findsNothing);
+    });
+
+    testWidgets('closed from further down: back at the top', (tester) async {
+      await start(tester, readings: [
+        for (var i = 0; i < 30; i++)
+          HeartReading(id: '$i', at: DateTime(2026, 12, 24 - i, 9), pulse: 60),
+      ]);
+      await tapKey(tester, 'openStats');
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byKey(const Key('heartBanner'))).dy,
+          inInclusiveRange(56, 100));
+    });
+
+    testWidgets('the calendar: by what is shown; a day lists its own',
+        (tester) async {
+      await open(tester, [
+        morning,
+        evening,
+        HeartReading(id: 'n', at: DateTime(2026, 11, 30, 9), pulse: 45),
+      ]);
+      expect(colour(tester, '2026-12-23'), HeartColours.high);
+      expect(colour(tester, '2026-12-24'), HeartColours.good);
+      await tapKey(tester, 'heartKind-pulse');
+      expect(colour(tester, '2026-12-23'), HeartColours.raised);
+      expect(colour(tester, '2026-12-24'), isNull, reason: 'no pulse');
+
+      await tapDay(tester, '2026-12-23');
+      expect(find.byKey(const Key('dayReading-e')), findsOneWidget);
+      await tapDay(tester, '2026-12-23');
+      expect(find.byKey(const Key('dayReading-e')), findsNothing);
+
+      await tapKey(tester, 'heartOlder');
+      expect(colour(tester, '2026-11-30'), HeartColours.low);
+      expect(
+          tester
+              .widget<IconButton>(find.byKey(const Key('heartOlder')))
+              .onPressed,
+          isNull,
+          reason: 'the first month');
+      await tapDay(tester, '2026-11-30');
+      await tapKey(tester, 'dayReading-n');
+      expect(appBarTitle('Measurement'), findsOneWidget);
+    });
+
+    testWidgets('the graph and the numbers follow the time chosen',
+        (tester) async {
+      await open(tester, [
+        morning,
+        evening,
+        HeartReading(
+            id: 'o', at: DateTime(2026, 12, 4, 9), upper: 100, lower: 64),
+      ]);
+      expect(within('statAverage', '120/76'), findsOneWidget);
+      expect(within('statLowest', '100/64'), findsOneWidget);
+      expect(within('statHighest', '142/88'), findsOneWidget);
+      expect(within('statMorning', '109/70'), findsOneWidget);
+      expect(within('statEvening', '142/88'), findsOneWidget);
+      expect(find.text('Normal: 2'), findsOneWidget);
+      expect(find.text('High, stage 2: 1'), findsOneWidget);
+
+      final graph = tester.getRect(find.byKey(const Key('heartGraph')));
+      await tester.tapAt(graph.centerRight - const Offset(2, 0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('08:05: 118/76 mmHg, Normal'), findsOneWidget);
+
+      await tapKey(tester, 'heartRange-week');
+      expect(within('statLowest', '118/76'), findsOneWidget);
+      expect(find.text('Each measurement'), findsOneWidget);
+      await tapKey(tester, 'heartRange-year');
+      expect(within('statLowest', '100/64'), findsOneWidget);
+      await tester.tapAt(graph.centerRight - const Offset(2, 0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Week from Mon, 21 Dec: 130/82 mmHg'),
+          findsOneWidget);
+      expect(find.textContaining('(average of 2)'), findsOneWidget);
+    });
+
+    testWidgets('only a pulse, long ago: pulse, and nothing this month',
+        (tester) async {
+      await open(tester,
+          [HeartReading(id: 'o', at: DateTime(2026, 3, 1, 9), pulse: 60)]);
+      expect(find.text('Pulse not measured in this time'), findsOneWidget);
+      await tapKey(tester, 'heartRange-all');
+      expect(within('statAverage', '60'), findsOneWidget);
+      expect(within('statEvening', 'None'), findsOneWidget);
+    });
+
+    testWidgets('fits a narrow phone with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(960, 6000);
+      addTearDown(tester.view.reset);
+      await start(tester, readings: [morning, evening]);
+      await tapKey(tester, 'openStats');
+      await tapDay(tester, '2026-12-23');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('delete asks, and Undo brings it back', (tester) async {
     tester.view.physicalSize = const Size(2400, 3600);
     addTearDown(tester.view.reset);

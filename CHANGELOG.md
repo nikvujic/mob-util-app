@@ -6,6 +6,20 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.17.0] - 2026-12-24
+
+### Added
+- **Heart**: *Stats* opens the top of the page into the full picture, of
+  blood pressure or pulse (its arrow, or back, closes it):
+  - A month calendar, each day in its worst measurement's colour, with a
+    dot for palpitations. Tapping a day lists its measurements.
+  - A graph over 7 days, 30 days, 3 months, a year or everything: each
+    measurement, or the averages of days, weeks or months over longer
+    times. Blood pressure is a bar from the lower to the upper number,
+    pulse a line. Tapping it, or sliding along it, tells its numbers.
+  - The average, lowest and highest, mornings against evenings, and how
+    many measurements stood at each level.
+
 ## [2.16.0] - 2026-12-24
 
 ### Added

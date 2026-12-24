@@ -630,7 +630,10 @@ saved of it, and `DiscardScope.handleBack` says so on back. `HeartLevel`
 is what both kinds of band come down to, for colours and a day's worst.
 `heart_visuals.dart` draws the form's beating heart and cuff gauge from the
 pure curves in `core/heart_beat.dart`. The heart never stops, so tests that
-settle turn animations off (`FakeAccessibilityFeatures`).
+settle turn animations off (`FakeAccessibilityFeatures`). The stats are
+`heart_stats_card.dart`, with `heart_calendar.dart` and the custom-painted
+`heart_graph.dart`; everything they show is worked out in
+`models/heart_stats.dart`, which holds no Flutter.
 
 His adventures: `core/pip_adventure.dart` has the rules
 (the 12:00–18:00 day out, registering 13:00–17:00, the break window,

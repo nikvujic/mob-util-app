@@ -9,6 +9,7 @@ import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/hub_tool.dart';
 import 'package:the_app/pages/hub/heart_history.dart';
 import 'package:the_app/pages/hub/heart_reading_page.dart';
+import 'package:the_app/pages/hub/heart_stats_card.dart';
 import 'package:the_app/pages/hub/page_gate.dart';
 import 'package:the_app/providers/heart_provider.dart';
 import 'package:the_app/widgets/bottom_actions.dart';
@@ -54,9 +55,10 @@ String readingAgo(DateTime at, DateTime now, {bool inLine = false}) {
 }
 
 /// Blood pressure and pulse (`docs/HEART_SPEC.md`): a banner with the
-/// last 7 days' averages, their days and the last measurement, then every day's measurements,
-/// newest first, built as they scroll into view. A tap on a measurement
-/// opens it; + makes one; History lists them all.
+/// last 7 days' averages, their days and the last measurement, opening in
+/// place into the full stats ([HeartStatsCard]; back closes them); then
+/// every day's measurements, newest first, built as they scroll into view.
+/// A tap on a measurement opens it; + makes one; History lists them all.
 class HeartPage extends ConsumerStatefulWidget {
   const HeartPage({super.key});
 
@@ -67,6 +69,16 @@ class HeartPage extends ConsumerStatefulWidget {
 class _HeartPageState extends ConsumerState<HeartPage> {
   /// Keeps "5 min ago" (and *Today*) true while the page stays open.
   late final Timer _tick;
+
+  /// The banner is open into the full stats.
+  bool _stats = false;
+  final _top = GlobalKey();
+
+  void _closeStats() {
+    setState(() => _stats = false);
+    // The list just got shorter above: back to its top, not lost in it.
+    if (_top.currentContext case final top?) PullDownList.scrollToTop(top);
+  }
 
   @override
   void initState() {
@@ -87,47 +99,67 @@ class _HeartPageState extends ConsumerState<HeartPage> {
     final book = ref.watch(heartProvider);
     final now = ref.watch(clockProvider)();
     final days = book.days;
-    return Scaffold(
-      appBar: AppBar(title: Text(HubTool.heart.label)),
-      body: book.isEmpty
-          ? const EmptyState(
-              icon: Icons.monitor_heart_outlined,
-              message: 'No measurements',
-            )
-          : PullDownList(
-              bottomSpace: BottomActions.contentClearance,
-              slivers: [
-                SliverToBoxAdapter(child: _Banner(book: book, now: now)),
-                SliverList.builder(
-                  itemCount: days.length,
-                  itemBuilder: (context, index) {
-                    final (day, readings) = days[index];
-                    return _Day(
-                      key: ValueKey(day),
-                      day: day,
-                      readings: readings,
-                      now: now,
-                    );
-                  },
-                ),
-              ],
+    final stats = _stats && !book.isEmpty;
+    return PopScope(
+      canPop: !stats,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeStats();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(HubTool.heart.label)),
+        body: book.isEmpty
+            ? const EmptyState(
+                icon: Icons.monitor_heart_outlined,
+                message: 'No measurements',
+              )
+            : PullDownList(
+                bottomSpace: BottomActions.contentClearance,
+                slivers: [
+                  SliverToBoxAdapter(
+                    key: _top,
+                    child: stats
+                        ? HeartStatsCard(
+                            book: book,
+                            now: now,
+                            onClose: _closeStats,
+                          )
+                        : _Banner(
+                            book: book,
+                            now: now,
+                            onStats: () => setState(() => _stats = true),
+                          ),
+                  ),
+                  SliverList.builder(
+                    itemCount: days.length,
+                    itemBuilder: (context, index) {
+                      final (day, readings) = days[index];
+                      return _Day(
+                        key: ValueKey(day),
+                        day: day,
+                        readings: readings,
+                        now: now,
+                      );
+                    },
+                  ),
+                ],
+              ),
+        floatingActionButton: BottomActions(
+          side: HandSide.right,
+          actions: [
+            BottomAction(
+              icon: Icons.history,
+              tooltip: 'History',
+              enabled: !book.isEmpty,
+              onPressed: () => openHeartPage(context, const HeartHistoryPage()),
             ),
-      floatingActionButton: BottomActions(
-        side: HandSide.right,
-        actions: [
-          BottomAction(
-            icon: Icons.history,
-            tooltip: 'History',
-            enabled: !book.isEmpty,
-            onPressed: () => openHeartPage(context, const HeartHistoryPage()),
-          ),
-          BottomAction(
-            icon: Icons.add,
-            tooltip: 'Add a measurement',
-            primary: true,
-            onPressed: () => openHeartPage(context, const HeartReadingPage()),
-          ),
-        ],
+            BottomAction(
+              icon: Icons.add,
+              tooltip: 'Add a measurement',
+              primary: true,
+              onPressed: () => openHeartPage(context, const HeartReadingPage()),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -164,7 +196,13 @@ class _Banner extends StatelessWidget {
   final HeartBook book;
   final DateTime now;
 
-  const _Banner({required this.book, required this.now});
+  final VoidCallback onStats;
+
+  const _Banner({
+    required this.book,
+    required this.now,
+    required this.onStats,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +290,7 @@ class _Banner extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: Row(
                     children: [
-                      const _Dot(),
+                      const HeartDot(),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -265,20 +303,34 @@ class _Banner extends StatelessWidget {
                     ],
                   ),
                 ),
-              Divider(height: 1, color: colors.divider),
-              InkWell(
-                key: const Key('heartLast'),
-                onTap: () => openHeartPage(
-                    context, HeartReadingPage(readingId: last.id)),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  alignment: Alignment.centerLeft,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: _lastLine(context, last),
-                ),
-              ),
             ],
+            Divider(height: 1, color: colors.divider),
+            Row(
+              children: [
+                Expanded(
+                  child: week.count == 0
+                      ? const SizedBox()
+                      : InkWell(
+                          key: const Key('heartLast'),
+                          onTap: () => openHeartPage(
+                              context, HeartReadingPage(readingId: last.id)),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                            child: _lastLine(context, last),
+                          ),
+                        ),
+                ),
+                TextButton.icon(
+                  key: const Key('openStats'),
+                  onPressed: onStats,
+                  icon: const Icon(Icons.bar_chart, size: 18),
+                  label: const Text('Stats'),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
           ],
         ),
       ),
@@ -308,15 +360,19 @@ class _Banner extends StatelessWidget {
 }
 
 /// The mark of palpitations on a day.
-class _Dot extends StatelessWidget {
-  const _Dot();
+class HeartDot extends StatelessWidget {
+  /// The text's, if null.
+  final Color? colour;
+  final double size;
+
+  const HeartDot({super.key, this.colour, this.size = 6});
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 6,
-        height: 6,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
-          color: context.colors.textPrimary,
+          color: colour ?? context.colors.textPrimary,
           shape: BoxShape.circle,
         ),
       );
@@ -375,7 +431,7 @@ class _DayMark extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          SizedBox(height: 6, child: palpitations ? const _Dot() : null),
+          SizedBox(height: 6, child: palpitations ? const HeartDot() : null),
         ],
       ),
     );

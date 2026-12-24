@@ -4,8 +4,7 @@ A Hub page that keeps blood pressure and pulse readings, with when they
 were taken, and shows how they're going: the latest ones, a colour-coded
 calendar and graphs.
 
-Status: **steps 1 and 2 built** (2.15.0, 2.16.0;
-section 11). *Required* was asked for;
+Status: **built** (2.15.0 to 2.17.0; section 11). *Required* was asked for;
 *Proposed* is a suggestion, open to change; *Decided* was a question, now
 answered (section 10).
 
@@ -95,13 +94,16 @@ the two numbers decides.
   calendar and the graph alike.
 - **Calendar (required):** a month as in Medicine (Monday first, older
   months to the left), each day in its colour, a dot on days with
-  palpitations. **Proposed:** a day with several measurements takes its
+  palpitations. A day with several measurements takes its
   worst one's colour. Tapping a day lists its measurements under it.
 - **Graph (required):** over 7 days, 30 days, 3 months, a year or all.
-  Blood pressure as a bar from lower to upper, pulse as a line, the bands
-  faint behind. **Proposed:** each measurement up to 30 days; beyond that
-  the day's (then the week's) average. Tapping a point says its numbers.
-- **Numbers (proposed)** for the same period: average, lowest and highest;
+  Blood pressure as a bar from lower to upper in its band's colour, pulse
+  as a line. Faint behind: pulse's bands; for blood pressure, whose bands
+  go by both numbers, where each number is normal. Each measurement up to
+  30 days; the day's average over 3 months, the week's over a year, the
+  month's over more than two years. Tapping or sliding says the nearest
+  point's numbers.
+- **Numbers** for the same period: average, lowest and highest;
   how many measurements were in each band, as one coloured strip; morning
   (before 12:00) against evening (from 18:00).
 - Drawn in the app, with no new dependency.
@@ -178,4 +180,4 @@ Each step complete and released on its own, with tests:
 1. (2.15.0) The model, storage, bands, backups, lock and Clear data; the page with
    its banner and days (the banner's stats button comes with step 3); the form; a measurement's page; History.
 2. (2.16.0) The beating heart and the blood pressure visual.
-3. Stats: the calendar, the graph and the numbers.
+3. (2.17.0) Stats: the calendar, the graph and the numbers.
