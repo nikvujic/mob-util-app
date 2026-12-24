@@ -13,6 +13,7 @@ import 'package:the_app/models/planner_pin.dart';
 import 'package:the_app/models/planner_task.dart';
 import 'package:the_app/models/counter.dart';
 import 'package:the_app/models/document_item.dart';
+import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/medicine.dart';
 import 'package:the_app/models/hub_tool.dart';
 import 'package:the_app/models/recipe.dart';
@@ -1403,6 +1404,50 @@ void main() {
     });
   });
 
+  group('heart.json v1 / v35 backup (blood pressure and pulse)', () {
+    void expectSample(HeartBook book) {
+      expect(
+        [
+          for (final r in book.readings)
+            (r.id, r.at, r.upper, r.lower, r.pulse, r.palpitations)
+        ],
+        [
+          ('h4', DateTime(2026, 12, 24), 185, 121, null, false),
+          ('h3', DateTime(2026, 12, 23, 13), null, null, 48, false),
+          ('h2', DateTime(2026, 12, 22, 21, 30), 142, 88, 96, true),
+          ('h1', DateTime(2026, 12, 22, 8, 10), 118, 76, 64, false),
+        ],
+      );
+      expect(book.byId('h2')!.note, 'Posle kafe ☕, šta god');
+    }
+
+    test('loads, and is written as read', () async {
+      final dir = copyOf('test/fixtures/v35/storage');
+      final storage = await AppStorage.open(directory: dir);
+      expect(storage.unreadable, isEmpty);
+      expectSample(storage.initialHeart);
+      await storage.saveHeart(storage.initialHeart);
+      await storage.flush();
+      expect(File('${dir.path}/heart.json').readAsStringSync(),
+          File('test/fixtures/v35/storage/heart.json').readAsStringSync());
+    });
+
+    test('v35 backup restores them', () {
+      final file = BackupFile.read(
+              File('test/fixtures/v35/backup-plain.zip').readAsBytesSync())
+          as PlainBackupFile;
+      expectSample(file.backup.heart!);
+      expect(file.backup.notes.single.title, 'Groceries');
+    });
+
+    test('a backup from before them has none (and leaves the page be)', () {
+      final file = BackupFile.read(
+              File('test/fixtures/v34/backup-plain.zip').readAsBytesSync())
+          as PlainBackupFile;
+      expect(file.backup.heart, isNull);
+    });
+  });
+
   group('documents.json v1 / v34 backup (Documents, a zip)', () {
     void expectSample(DocumentBook book) {
       expect(book.items.map((d) => d.name),
@@ -1838,6 +1883,10 @@ void main() {
           '9f2513ae5cd7858a328a7e8fb69900d3c8a0a63c47b808d53973d3aa8303f326',
       'test/fixtures/v34/storage/documents/1764000000000004-0':
           '9352f461c43393a0b2085266e9b4475dea3bdab8c17a07ce37faa21363036274',
+      'test/fixtures/v35/storage/heart.json':
+          '07799c2dc60e9e7a5047d7e04be4589e3b13998c65098649ee7552d18fcc0718',
+      'test/fixtures/v35/backup-plain.zip':
+          '26f48f80a6cd7f84c5c0c58df898ad782bc9e741bc3fa47a5e89b45a8993c635',
       'test/fixtures/v13/storage/settings.json':
           '1e242bfd16f75d65ac0703ef0d59a66ab08de645eb59e67e0fb378df5cf8b717',
       'test/fixtures/v8/storage/layout.json':

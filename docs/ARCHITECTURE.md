@@ -617,6 +617,17 @@ expired) colours a card's expiry part (`cardExpiryLabel`) orange or red.
 moves any day there), picked with `widgets/month_picker.dart`'s
 `showMonthPicker` (three across, four rows; opens on this year) and shown `formatCardMonth` ("10/26").
 
+Heart (`docs/HEART_SPEC.md`): `models/heart.dart` (`HeartReading`, both
+blood pressure numbers or neither, at least one of blood pressure and
+pulse; `PressureBand` and `PulseBand`, worked out, never stored;
+`HeartBook`, always newest first: `days`, `latestPressure`, `latestPulse`,
+`lastDays`), `heartProvider` (heart.json, in backups from v35; null in
+older ones, which leave the page as it is). `pages/hub/heart.dart` is the
+page (its days and History's rows are built lazily) and `ReadingRow`, a
+measurement's row anywhere; `heart_reading_page.dart` edits one: a part
+not finished (half a blood pressure, a number out of range) keeps what was
+saved of it, and `DiscardScope.handleBack` says so on back.
+
 His adventures: `core/pip_adventure.dart` has the rules
 (the 12:00–18:00 day out, registering 13:00–17:00, the break window,
 `levelFor`/`xpFor`/`progressFor`, `titleFor`). `PipLifeNotifier` keeps

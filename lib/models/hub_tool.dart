@@ -43,7 +43,10 @@ enum HubTool {
 
   /// Documents: identity documents, receipts and their warranties,
   /// cards' barcodes and tickets, with their pictures.
-  documents('Documents');
+  documents('Documents'),
+
+  /// Heart: blood pressure and pulse measurements.
+  heart('Heart');
 
   const HubTool(this.label);
 

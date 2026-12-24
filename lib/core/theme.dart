@@ -393,8 +393,16 @@ abstract final class DateColours {
   static const seen = Color(0xFF4CAF50); // the green dot (a birthday)
 }
 
-/// Subscriptions' states, whatever the theme: a card's tint
-/// and edge.
+/// How a measurement stands (Heart), whatever the theme: read as text on
+/// every (dark) theme.
+abstract final class HeartColours {
+  static const low = Color(0xFF64A0F0);
+  static const good = Color(0xFF4CAF50);
+  static const elevated = Color(0xFFFFD54F);
+  static const raised = Color(0xFFFF9A3D);
+  static const high = Color(0xFFEF5350);
+}
+
 /// A picture shown full screen (Documents): on black, whatever the theme,
 /// with white controls.
 abstract final class ViewerColours {
@@ -406,6 +414,8 @@ abstract final class ViewerColours {
   static const ink = Color(0xFF000000);
 }
 
+/// Subscriptions' states, whatever the theme: a card's tint
+/// and edge.
 abstract final class SubscriptionColours {
   static const active = Color(0xFF4CAF7A);
   static const toCancel = Color(0xFFE8913A);

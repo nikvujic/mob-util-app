@@ -18,6 +18,7 @@ import 'package:the_app/models/planner_pin.dart';
 import 'package:the_app/models/planner_task.dart';
 import 'package:the_app/models/date_entry.dart';
 import 'package:the_app/models/subscription.dart';
+import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/packing.dart';
 import 'package:the_app/models/people.dart';
 import 'package:the_app/models/recipe.dart';
@@ -35,6 +36,7 @@ import 'package:the_app/providers/documents_provider.dart';
 import 'package:the_app/providers/recipes_provider.dart';
 import 'package:the_app/providers/routines_provider.dart';
 import 'package:the_app/providers/subscriptions_provider.dart';
+import 'package:the_app/providers/heart_provider.dart';
 import 'package:the_app/providers/packing_provider.dart';
 import 'package:the_app/providers/people_provider.dart';
 import 'package:the_app/providers/security_provider.dart';
@@ -82,6 +84,7 @@ class BackupExporter {
       subscriptions: _ref.read(subscriptionsProvider),
       packing: _ref.read(packingProvider),
       people: _ref.read(peopleProvider),
+      heart: _ref.read(heartProvider),
       documents: documents.isOpen ? _ref.read(documentsProvider) : null,
       masterPassword: notes.any((n) => n.isLocked) || documents.encrypted
           ? _ref.read(securityProvider)
@@ -197,6 +200,7 @@ class RestorableBackup {
   List<PackingList> get packingLists => _backup.packing.lists;
   List<Person> get people => _backup.people?.people ?? const [];
   List<DocItem> get documents => _documents?.items ?? const [];
+  List<HeartReading> get heart => _backup.heart?.readings ?? const [];
 }
 
 /// The kinds of things in a backup, to restore some of them.
@@ -224,7 +228,10 @@ enum BackupPart {
   people,
 
   /// Documents.
-  documents
+  documents,
+
+  /// Blood pressure and pulse measurements.
+  heart,
 }
 
 /// [book] with the ingredients [ids] from [from] it doesn't have yet,
@@ -492,6 +499,7 @@ class BackupImporter {
       source.packing,
       source.people,
       documents,
+      source.heart,
     );
     return RestoreUndo._(
       previous,
@@ -875,6 +883,26 @@ class BackupImporter {
           .replaceAll(DocumentBook([...back, ...now.items]));
     }
 
+    // Measurements: one still here is left as it is (a copy would count
+    // twice in the averages).
+    final pickedHeart = [
+      for (final r in source.heart?.readings ?? const <HeartReading>[])
+        if (chosen(BackupPart.heart, r.id)) r,
+    ];
+    if (pickedHeart.isNotEmpty) {
+      final now = _ref.read(heartProvider);
+      final here = {for (final r in now.readings) r.id};
+      final back = [
+        for (final r in pickedHeart)
+          if (!here.contains(r.id)) r,
+      ];
+      added += back.length;
+      skipped += pickedHeart.length - back.length;
+      _ref
+          .read(heartProvider.notifier)
+          .replaceAll(HeartBook([...now.readings, ...back]));
+    }
+
     await _ref.read(appStorageProvider).flush();
     return PartRestore._(
       RestoreUndo._(
@@ -908,6 +936,7 @@ class BackupImporter {
       undo._previous.packing,
       undo._previous.people,
       undo._previous.documents,
+      undo._previous.heart,
     );
     if (undo.adoptedMasterPassword) {
       _ref.read(securityProvider.notifier).restore(
@@ -990,6 +1019,7 @@ class BackupImporter {
     PackingBook packing,
     PeopleBook? people,
     DocumentBook? documents,
+    HeartBook? heart,
   ) async {
     _ref.read(notesProvider.notifier).replaceAll(notes);
     _ref.read(shopProvider.notifier).replaceAll(shopItems);
@@ -1013,6 +1043,8 @@ class BackupImporter {
     if (documents != null) {
       _ref.read(documentsProvider.notifier).replaceAll(documents);
     }
+    // From before it: the Heart page stays as it is.
+    if (heart != null) _ref.read(heartProvider.notifier).replaceAll(heart);
     await _ref.read(appStorageProvider).flush();
   }
 

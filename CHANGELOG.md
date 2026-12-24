@@ -6,6 +6,27 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-24
+
+### Added
+- **Heart**, a new Hub page for blood pressure and pulse. A measurement
+  has a blood pressure, a pulse or both, whether palpitations were felt, a
+  note, and when: now, unless changed, with *Round to half hour*. It's
+  saved as it's filled in, once it has a blood pressure or a pulse.
+  - On top, the latest blood pressure and pulse, the last 7 days' averages
+    and how often palpitations were felt; under it, every day's
+    measurements. Tap one to change or delete it.
+  - Each number is coloured and named by how it stands: blood pressure by
+    the American (AHA/ACC) categories, with low added; pulse as at rest.
+  - **History** lists them all by month, filtered by blood pressure,
+    pulse, palpitations or a note.
+  - It has its own page lock, and is in backups (version 35), partial
+    restore and Clear data.
+
+### Fixed
+- **Restore part of a backup**: a person still in the app is said to be
+  left as they are (it said a copy would be added).
+
 ## [2.14.2] - 2026-12-22
 
 ### Fixed

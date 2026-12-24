@@ -15,6 +15,7 @@ import 'package:the_app/models/planner_pin.dart';
 import 'package:the_app/models/planner_task.dart';
 import 'package:the_app/models/date_entry.dart';
 import 'package:the_app/models/subscription.dart';
+import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/packing.dart';
 import 'package:the_app/models/people.dart';
 import 'package:the_app/models/recipe.dart';
@@ -108,8 +109,9 @@ class Backup {
   /// food tracker's gone: `food` isn't written, and is ignored in older
   /// backups (the format's otherwise the same, so still 33);
   /// 34 = a zip, with the Documents page (`documents`, as in
-  /// `documents.json`, and its pictures beside the document).
-  static const version = 34;
+  /// `documents.json`, and its pictures beside the document);
+  /// 35 = blood pressure and pulse (`heart`, as in `heart.json`).
+  static const version = 35;
 
   /// The document's name in the zip.
   static const documentEntry = 'backup.json';
@@ -163,6 +165,10 @@ class Backup {
   /// leaves the People page as it is).
   final PeopleBook? people;
 
+  /// Blood pressure and pulse; null in backups from before them
+  /// (restoring one leaves the Heart page as it is).
+  final HeartBook? heart;
+
   /// The Documents page; null in backups from before it (restoring one
   /// leaves the page as it is).
   final DocumentBook? documents;
@@ -198,6 +204,7 @@ class Backup {
     this.subscriptions = SubscriptionBook.empty,
     PackingBook? packing,
     this.people,
+    this.heart,
     this.documents,
     this.documentsSealed,
     this.pictures = const {},
@@ -227,6 +234,7 @@ class Backup {
         subscriptions: backup.subscriptions,
         packing: backup._packing,
         people: backup.people,
+        heart: backup.heart,
         documentsSealed: documentsSealed,
         pictures: backup.pictures,
         masterPassword: backup.masterPassword,
@@ -252,6 +260,7 @@ class Backup {
         subscriptions: subscriptions,
         packing: _packing,
         people: people,
+        heart: heart,
         documents: documents,
         documentsSealed: documentsSealed,
         pictures: pictures,
@@ -295,6 +304,7 @@ class Backup {
           ],
           'packing': packing.toJson(),
           if (people != null) 'people': people!.toJson(),
+          if (heart != null) 'heart': heart!.toJson(),
           if (documents != null) 'documents': documents!.toJson()['documents'],
           if (documentsSealed != null)
             'documentsSealed': documentsSealed!.toJson(),
@@ -436,6 +446,9 @@ class Backup {
         people: data['people'] == null
             ? null
             : PeopleBook.fromJson(data['people'] as Map<String, dynamic>),
+        heart: data['heart'] == null
+            ? null
+            : HeartBook.fromJson(data['heart'] as Map<String, dynamic>),
         documents: data['documents'] == null
             ? null
             : DocumentBook.fromJson({'documents': data['documents']}),
@@ -468,6 +481,7 @@ class Backup {
         !unique(backup.dates.dates.map((d) => d.id)) ||
         !unique(backup.subscriptions.subscriptions.map((s) => s.id)) ||
         !unique(backup.packing.lists.map((l) => l.id)) ||
+        !unique((backup.heart?.readings ?? const []).map((r) => r.id)) ||
         !unique(backup.packing.sections.map((s) => s.id)) ||
         !unique((backup.people?.people ?? const []).map((p) => p.id)) ||
         !unique((backup.documents?.items ?? const []).map((d) => d.id))) {

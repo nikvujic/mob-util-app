@@ -19,6 +19,7 @@ import 'package:the_app/models/preferences.dart';
 import 'package:the_app/data/document_files.dart';
 import 'package:the_app/models/date_entry.dart';
 import 'package:the_app/models/subscription.dart';
+import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/packing.dart';
 import 'package:the_app/models/people.dart';
 import 'package:the_app/models/recipe.dart';
@@ -56,6 +57,7 @@ import 'package:the_app/models/todo_item.dart';
 ///         {"version": 2, "sections": [...], "lists": [...]}
 ///     <app documents>/data/people.json
 ///         {"version": 1, "people": [...], "relations": [...], "view": {...}}
+///     <app documents>/data/heart.json {"version": 1, "readings": [...]}
 ///     <app documents>/data/notifications.json
 ///         {"version": 1, "scheduled": [...], "clearedAt": …}
 ///     <app documents>/data/counters.json {"version": 3, "counters": [...]}
@@ -155,6 +157,9 @@ class AppStorage {
   /// Version of `people.json`. History: 1 = first format.
   static const peopleFormatVersion = 1;
 
+  /// Version of `heart.json`. History: 1 = first format.
+  static const heartFormatVersion = 1;
+
   final JsonFileStore? _notesStore;
   final JsonFileStore? _shopStore;
   final JsonFileStore? _securityStore;
@@ -177,6 +182,7 @@ class AppStorage {
   final JsonFileStore? _documentsStore;
   final JsonFileStore? _packingStore;
   final JsonFileStore? _peopleStore;
+  final JsonFileStore? _heartStore;
 
   /// Data as loaded at startup.
   final List<Note> initialNotes;
@@ -204,6 +210,7 @@ class AppStorage {
   /// The Documents page's pictures.
   final DocumentFiles documentFiles;
   final PackingBook initialPacking;
+  final HeartBook initialHeart;
   final PeopleBook initialPeople;
 
   /// The master password's verifier, or null if none is set.
@@ -245,7 +252,8 @@ class AppStorage {
     this._subscriptionsStore,
     this._packingStore,
     this._peopleStore,
-    this._documentsStore, {
+    this._documentsStore,
+    this._heartStore, {
     required this.initialNotes,
     required this.initialShopItems,
     required this.initialPlannerTasks,
@@ -267,6 +275,7 @@ class AppStorage {
     required this.documentFiles,
     required this.initialPacking,
     required this.initialPeople,
+    required this.initialHeart,
     required this.initialMasterPassword,
     required this.initialSectionLocks,
     required this.initialPageLocks,
@@ -296,6 +305,7 @@ class AppStorage {
     DocumentFiles? documentFiles,
     PackingBook? initialPacking,
     this.initialPeople = PeopleBook.empty,
+    HeartBook? initialHeart,
     this.initialMasterPassword,
     this.initialSectionLocks = const {},
     this.initialPageLocks = const {},
@@ -322,6 +332,8 @@ class AppStorage {
         _packingStore = null,
         _peopleStore = null,
         _documentsStore = null,
+        _heartStore = null,
+        initialHeart = initialHeart ?? HeartBook.empty,
         documentFiles = documentFiles ?? MemoryDocumentFiles(),
         initialPacking = initialPacking ?? PackingBook.initial,
         initialNotificationLog =
@@ -365,6 +377,7 @@ class AppStorage {
     final packingStore = JsonFileStore(File('${dir.path}/packing.json'));
     final peopleStore = JsonFileStore(File('${dir.path}/people.json'));
     final documentsStore = JsonFileStore(File('${dir.path}/documents.json'));
+    final heartStore = JsonFileStore(File('${dir.path}/heart.json'));
     // Unknown sections and pages (from a newer app) are skipped, not fatal.
     final locks = await _load(
         settingsStore, (<AppSection>{}, <HubTool>{}, false), (json) {
@@ -403,6 +416,7 @@ class AppStorage {
       packingStore,
       peopleStore,
       documentsStore,
+      heartStore,
       initialNotes: await _load(
         notesStore,
         [],
@@ -541,6 +555,12 @@ class AppStorage {
         PeopleBook.empty,
         maxVersion: peopleFormatVersion,
         PeopleBook.fromJson,
+      ),
+      initialHeart: await _load(
+        heartStore,
+        HeartBook.empty,
+        maxVersion: heartFormatVersion,
+        HeartBook.fromJson,
       ),
       initialDocuments: await _load<Map<String, dynamic>?>(
         documentsStore,
@@ -715,6 +735,13 @@ class AppStorage {
     });
   }
 
+  Future<void> saveHeart(HeartBook book) async {
+    await _heartStore?.write({
+      'version': heartFormatVersion,
+      ...book.toJson(),
+    });
+  }
+
   Future<void> savePacking(PackingBook book) async {
     await _packingStore?.write({
       'version': packingFormatVersion,
@@ -796,6 +823,7 @@ class AppStorage {
           _documentsStore,
           _packingStore,
           _peopleStore,
+          _heartStore,
         ])
           if (store != null && store.unreadable)
             store.file.uri.pathSegments.last,
@@ -829,6 +857,7 @@ class AppStorage {
           _documentsStore,
           _packingStore,
           _peopleStore,
+          _heartStore,
         ])
           if (store != null) store,
       ];
@@ -874,6 +903,7 @@ class AppStorage {
     await _documentsStore?.flush();
     await _packingStore?.flush();
     await _peopleStore?.flush();
+    await _heartStore?.flush();
   }
 }
 

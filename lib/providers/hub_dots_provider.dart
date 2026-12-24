@@ -21,6 +21,7 @@ final hubToolDotProvider = Provider.family<bool, HubTool>(
     HubTool.people => false,
     HubTool.converter => false,
     HubTool.documents => false,
+    HubTool.heart => false,
   },
 );
 
@@ -45,7 +46,8 @@ final hubToolNewsProvider = Provider.family<bool, HubTool>(
     HubTool.packing ||
     HubTool.people ||
     HubTool.converter ||
-    HubTool.documents =>
+    HubTool.documents ||
+    HubTool.heart =>
       false,
   },
 );

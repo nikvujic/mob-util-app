@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:the_app/data/app_storage.dart';
 import 'package:the_app/models/app_section.dart';
 import 'package:the_app/models/date_entry.dart';
+import 'package:the_app/models/heart.dart';
 import 'package:the_app/models/medicine.dart';
 import 'package:the_app/models/hub_tool.dart';
 import 'package:the_app/models/placard.dart';
@@ -13,6 +14,7 @@ import 'package:the_app/models/people.dart';
 import 'package:the_app/providers/documents_provider.dart';
 import 'package:the_app/providers/counters_provider.dart';
 import 'package:the_app/providers/dates_provider.dart';
+import 'package:the_app/providers/heart_provider.dart';
 import 'package:the_app/providers/medicine_provider.dart';
 import 'package:the_app/providers/notes_provider.dart';
 import 'package:the_app/providers/pins_provider.dart';
@@ -69,6 +71,7 @@ class SectionData {
         HubTool.people => _ref.read(peopleProvider).people.length,
         // Counted while locked too (its index).
         HubTool.documents => _ref.read(documentsProvider.notifier).count,
+        HubTool.heart => _ref.read(heartProvider).readings.length,
       };
 
   /// Empties one of the Hub's pages (saved with the next flush).
@@ -104,6 +107,8 @@ class SectionData {
       case HubTool.documents:
         // Their pictures too.
         _ref.read(documentsProvider.notifier).clearAll();
+      case HubTool.heart:
+        _ref.read(heartProvider.notifier).replaceAll(HeartBook.empty);
       case HubTool.pip:
       case HubTool.spotify:
       case HubTool.converter:

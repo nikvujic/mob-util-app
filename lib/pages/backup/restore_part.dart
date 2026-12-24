@@ -9,6 +9,7 @@ import 'package:the_app/providers/notes_provider.dart';
 import 'package:the_app/providers/pins_provider.dart';
 import 'package:the_app/providers/dates_provider.dart';
 import 'package:the_app/providers/subscriptions_provider.dart';
+import 'package:the_app/providers/heart_provider.dart';
 import 'package:the_app/providers/packing_provider.dart';
 import 'package:the_app/providers/documents_provider.dart';
 import 'package:the_app/providers/people_provider.dart';
@@ -199,6 +200,22 @@ class _RestorePartPageState extends ConsumerState<RestorePartPage> {
         ],
         ids(ref.watch(documentsProvider).items, (d) => d.id),
       ),
+      (
+        BackupPart.heart,
+        'Heart',
+        [
+          for (final r in b.heart)
+            plain(
+              r.id,
+              [
+                if (r.hasPressure) '${r.upper}/${r.lower}',
+                if (r.pulse != null) '${r.pulse} bpm',
+              ].join(' · '),
+              formatDateTime(r.at),
+            ),
+        ],
+        ids(ref.watch(heartProvider).readings, (r) => r.id),
+      ),
     ];
   }
 
@@ -281,9 +298,13 @@ class _RestorePartPageState extends ConsumerState<RestorePartPage> {
                           : Text(
                               [
                                 if (e.detail != null) e.detail!,
-                                // Both are kept.
+                                // Both are kept, or (people,
+                                // measurements) the one here is.
                                 if (inApp.contains(e.id))
-                                  'Also in the app: added as a copy',
+                                  part == BackupPart.people ||
+                                          part == BackupPart.heart
+                                      ? 'Also in the app: left as it is'
+                                      : 'Also in the app: added as a copy',
                               ].join(' · '),
                               style: TextStyle(color: colors.textSecondary),
                             ),

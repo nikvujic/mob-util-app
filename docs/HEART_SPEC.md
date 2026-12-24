@@ -4,8 +4,9 @@ A Hub page that keeps blood pressure and pulse readings, with when they
 were taken, and shows how they're going: the latest ones, a colour-coded
 calendar and graphs.
 
-Status: **draft**. *Required* was asked for; *Proposed* is a suggestion,
-open to change; *Decided* was a question, now answered (section 10).
+Status: **step 1 built** (2.15.0; section 11). *Required* was asked for;
+*Proposed* is a suggestion, open to change; *Decided* was a question, now
+answered (section 10).
 
 ## 1. A measurement
 
@@ -59,8 +60,10 @@ the two numbers decides.
 
 - A band is always named as well as coloured, so it can be read without
   telling the colours apart.
-- To check against a clinical source when built: the low band and the
-  pulse's limits.
+- The limits' sources: the 2025 AHA/ACC blood pressure guideline; low,
+  under 90/60, the NHLBI's definition; the pulse's normal 50 to 100, the
+  2018 ACC/AHA/HRS bradycardia guideline. 101 to 120 as its own band is
+  this page's.
 
 ## 3. The page (Hub → Heart)
 
@@ -102,7 +105,8 @@ the two numbers decides.
   *Discard* after changes, leaving any other way keeps it; a new one with
   neither is dropped. **Proposed:** with only one of the two blood
   pressure numbers in, back says that the other is missing rather than
-  dropping it silently.
+  dropping it silently (likewise a number out of range, or a note with no
+  numbers); a number being typed again leaves what was saved.
 - Upper, lower and pulse side by side with a number keyboard; a full
   number moves on to the next field. Then palpitations, the note, and when.
 - **When (required):** now by default; the date and the time can each be
@@ -162,7 +166,7 @@ the two numbers decides.
 
 Each step complete and released on its own, with tests:
 
-1. The model, storage, bands, backups, lock and Clear data; the page with
-   its banner and days; the form; a measurement's page; History.
+1. (2.15.0) The model, storage, bands, backups, lock and Clear data; the page with
+   its banner and days (the banner's stats button comes with step 3); the form; a measurement's page; History.
 2. The beating heart and the blood pressure visual.
 3. Stats: the calendar, the graph and the numbers.

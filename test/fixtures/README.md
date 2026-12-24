@@ -205,3 +205,8 @@ app still reads every version, so an update can never lose existing data.
 - `v34/backup-plain.zip`, `v34/backup-encrypted.zip` — backups (version
   34, a zip: `backup.json` and `pictures/<id>`) with them and a note
   (password: `fixture password`).
+- `v35/storage/heart.json` — blood pressure and pulse (heart.json version
+  1): 118/76 with pulse 64 on 22 Dec 2026 08:10; 142/88, pulse 96,
+  palpitations and a note at 21:30; pulse 48 alone on 23 Dec 13:00; 185/121
+  alone on 24 Dec 00:00 (local times without a zone).
+- `v35/backup-plain.zip` — backup (version 35) with them and a note.

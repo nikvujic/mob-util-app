@@ -6,6 +6,7 @@ import 'package:the_app/pages/hub/converter.dart';
 import 'package:the_app/pages/hub/counters.dart';
 import 'package:the_app/pages/hub/dates.dart';
 import 'package:the_app/pages/hub/documents.dart';
+import 'package:the_app/pages/hub/heart.dart';
 import 'package:the_app/pages/hub/medicine.dart';
 import 'package:the_app/pages/hub/packing.dart';
 import 'package:the_app/pages/hub/people.dart';
@@ -32,6 +33,7 @@ extension HubToolPage on HubTool {
         HubTool.people => 'assets/icons/people.svg',
         HubTool.converter => 'assets/icons/converter.svg',
         HubTool.documents => 'assets/icons/documents.svg',
+        HubTool.heart => 'assets/icons/heart.svg',
       };
 
   Widget page() => switch (this) {
@@ -52,5 +54,6 @@ extension HubToolPage on HubTool {
         HubTool.converter => const ConverterPage(),
         HubTool.documents =>
           const ClearsShown(page: NotifyPage.documents, child: DocumentsPage()),
+        HubTool.heart => const HeartPage(),
       };
 }
