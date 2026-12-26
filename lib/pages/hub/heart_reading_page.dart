@@ -26,12 +26,48 @@ class _Number {
   /// The text before the last change (to tell typing from deleting).
   String _before;
 
-  _Number(int? value, {required this.min, required this.max})
-      : text = TextEditingController(text: value?.toString() ?? ''),
-        _before = value?.toString() ?? '';
+  /// The field before it, which a backspace in this one, empty, goes to.
+  final _Number? previous;
 
-  bool get isEmpty => text.text.isEmpty;
-  int? get value => int.tryParse(text.text);
+  _Number(int? value, {required this.min, required this.max, this.previous})
+      : text = TextEditingController(text: value?.toString() ?? ''),
+        _before = value?.toString() ?? '' {
+    if (previous != null) focus.addListener(_mark);
+  }
+
+  /// Nothing seen, before the digits while it's typed in: a phone's
+  /// keyboard says nothing of a backspace in an empty field, but does of
+  /// one that takes this away.
+  static const mark = '\u200B';
+
+  void _mark() {
+    if (focus.hasFocus == text.text.startsWith(mark)) return;
+    final shift = focus.hasFocus ? 1 : -1;
+    final at = text.selection;
+    final all = focus.hasFocus ? '$mark$digits' : digits;
+    int moved(int offset) => (offset + shift).clamp(0, all.length);
+    text.value = TextEditingValue(
+      text: all,
+      selection: at.isValid
+          ? TextSelection(
+              baseOffset: moved(at.baseOffset),
+              extentOffset: moved(at.extentOffset),
+            )
+          : TextSelection.collapsed(offset: all.length),
+    );
+  }
+
+  /// To be typed in, from its end.
+  void enter() {
+    text.selection = TextSelection.collapsed(offset: text.text.length);
+    focus.requestFocus();
+  }
+
+  /// What's typed, without the [mark].
+  String get digits => text.text.replaceAll(mark, '');
+
+  bool get isEmpty => digits.isEmpty;
+  int? get value => int.tryParse(digits);
 
   /// Within what's accepted.
   bool get isFine => switch (value) {
@@ -40,13 +76,12 @@ class _Number {
       };
 
   /// No further digit could fit (three, or more would be over the most).
-  bool get isFull =>
-      text.text.length >= 3 || (value != null && value! * 10 > max);
+  bool get isFull => digits.length >= 3 || (value != null && value! * 10 > max);
 
   /// Whether the change just made typed its last digit.
   bool filledUp() {
-    final grew = text.text.length > _before.length;
-    _before = text.text;
+    final grew = digits.length > _before.length;
+    _before = digits;
     return grew && isFull;
   }
 
@@ -57,6 +92,36 @@ class _Number {
   void dispose() {
     text.dispose();
     focus.dispose();
+  }
+}
+
+/// Three digits at most, after the [_Number.mark] if [marked]. Only a
+/// backspace on the mark alone leaves nothing at all.
+class _Digits extends TextInputFormatter {
+  final bool marked;
+
+  const _Digits({required this.marked});
+
+  static final _other = RegExp('[^0-9]');
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    if (oldValue.text == _Number.mark && newValue.text.isEmpty) return newValue;
+    final digits = newValue.text.replaceAll(_other, '');
+    if (digits.length > 3 && oldValue.text.replaceAll(_other, '').length == 3) {
+      return oldValue;
+    }
+    final kept = digits.length > 3 ? digits.substring(0, 3) : digits;
+    final end = newValue.selection.extentOffset.clamp(0, newValue.text.length);
+    final before =
+        newValue.text.substring(0, end).replaceAll(_other, '').length;
+    final mark = marked ? _Number.mark : '';
+    return TextEditingValue(
+      text: '$mark$kept',
+      selection: TextSelection.collapsed(
+          offset: mark.length + before.clamp(0, kept.length)),
+    );
   }
 }
 
@@ -103,9 +168,13 @@ class _HeartReadingPageState extends ConsumerState<HeartReadingPage> {
     _upper = _Number(r?.upper,
         min: HeartReading.upperMin, max: HeartReading.upperMax);
     _lower = _Number(r?.lower,
-        min: HeartReading.lowerMin, max: HeartReading.lowerMax);
+        min: HeartReading.lowerMin,
+        max: HeartReading.lowerMax,
+        previous: _upper);
     _pulse = _Number(r?.pulse,
-        min: HeartReading.pulseMin, max: HeartReading.pulseMax);
+        min: HeartReading.pulseMin,
+        max: HeartReading.pulseMax,
+        previous: _lower);
     _note = TextEditingController(text: r?.note ?? '');
     _palpitations = r?.palpitations ?? false;
     final now = _now;
@@ -182,7 +251,13 @@ class _HeartReadingPageState extends ConsumerState<HeartReadingPage> {
   }
 
   /// A number typed: kept, and on to [next] (still empty) once it's full.
+  /// A backspace with nothing left to delete: to the one before, its
+  /// digits as they are.
   void _typed(_Number number, [_Number? next]) {
+    if (number.previous case final previous? when number.text.text.isEmpty) {
+      previous.enter();
+      return;
+    }
     final full = number.filledUp();
     _change();
     if (full && number.isFine && next != null && next.isEmpty) {
@@ -327,8 +402,7 @@ class _HeartReadingPageState extends ConsumerState<HeartReadingPage> {
           textInputAction:
               next == null ? TextInputAction.done : TextInputAction.next,
           inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(3),
+            _Digits(marked: number.previous != null),
           ],
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),

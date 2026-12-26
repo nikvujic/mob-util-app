@@ -6,6 +6,16 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-26
+
+### Added
+- **Heart**, in History: hold a measurement to pick several and delete
+  them together, with Undo. *Select all* takes those the filter shows; one
+  that a filter hides is no longer picked.
+- **Heart**, entering a measurement: backspace in an empty field goes back
+  to the number before it, whose digits stay until backspace is pressed
+  again.
+
 ## [2.17.0] - 2026-12-24
 
 ### Added

@@ -10,7 +10,15 @@ class BackToTop extends StatefulWidget {
   final Widget child;
   final double screens;
 
-  const BackToTop({super.key, required this.child, this.screens = 2});
+  /// False: kept away (e.g. selection mode's buttons are in its place).
+  final bool enabled;
+
+  const BackToTop({
+    super.key,
+    required this.child,
+    this.screens = 2,
+    this.enabled = true,
+  });
 
   /// What the list leaves free at its end ([PullDownList.bottomSpace]):
   /// the button, its margin and a gap.
@@ -40,6 +48,7 @@ class _BackToTopState extends State<BackToTop> {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context).bottom;
+    final shown = _shown && widget.enabled;
     return Stack(
       children: [
         NotificationListener<ScrollNotification>(
@@ -50,15 +59,15 @@ class _BackToTopState extends State<BackToTop> {
           bottom: 16 + inset,
           right: 16,
           child: ExcludeSemantics(
-            excluding: !_shown,
+            excluding: !shown,
             child: AnimatedScale(
-              scale: _shown ? 1 : 0,
+              scale: shown ? 1 : 0,
               duration: const Duration(milliseconds: 150),
               child: FloatingActionButton.small(
                 key: const Key('backToTop'),
                 heroTag: null,
                 tooltip: 'Back to top',
-                onPressed: _shown
+                onPressed: shown
                     ? () {
                         final inside = _inside;
                         if (inside != null && inside.mounted) {

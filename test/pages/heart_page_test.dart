@@ -543,6 +543,146 @@ void main() {
     expect(appBarTitle('Measurement'), findsOneWidget);
   });
 
+  testWidgets('History: hold one to pick several, delete them, Undo',
+      (tester) async {
+    await start(tester, readings: [
+      morning,
+      evening,
+      HeartReading(id: 'n', at: DateTime(2026, 11, 2, 7), pulse: 58),
+    ]);
+    await tester.tap(find.byTooltip('History'));
+    await tester.pumpAndSettle();
+    Future<void> hold(String id) async {
+      await tester.longPress(find.byKey(Key('history-$id')));
+      await tester.pumpAndSettle();
+    }
+
+    await hold('m');
+    expect(find.text('1 selected'), findsOneWidget);
+    // Back only leaves it.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(appBarTitle('History'), findsOneWidget);
+
+    await hold('m');
+    await tapKey(tester, 'history-e');
+    await tapKey(tester, 'history-n');
+    expect(find.text('3 selected'), findsOneWidget);
+    // One filtered away isn't picked any more.
+    await tapKey(tester, 'heartFilter-pulse');
+    expect(find.text('2 selected'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 2 measurements?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(saved(), hasLength(3));
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect([for (final r in saved()) r.id], ['m']);
+    expect(appBarTitle('History'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(saved(), [
+      morning,
+      evening,
+      HeartReading(id: 'n', at: DateTime(2026, 11, 2, 7), pulse: 58),
+    ]);
+  });
+
+  testWidgets('History: Select all is of those shown', (tester) async {
+    await start(tester, readings: [morning, evening]);
+    await tester.tap(find.byTooltip('History'));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'heartFilter-pulse');
+    await tester.longPress(find.byKey(const Key('history-e')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Deselect all'), findsOneWidget);
+    await tapKey(tester, 'heartFilter-all');
+    await tester.tap(find.byTooltip('Select all'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+  });
+
+  group('backspace', () {
+    TextEditingValue typedIn(WidgetTester tester) => tester
+        .stateList<EditableTextState>(find.byType(EditableText))
+        .singleWhere((e) => e.widget.focusNode.hasFocus)
+        .textEditingValue;
+
+    /// As the phone's keyboard does it: the character before the caret
+    /// goes, nothing if there's none.
+    Future<void> backspace(WidgetTester tester) async {
+      final v = typedIn(tester);
+      final text = v.text, at = v.selection.baseOffset;
+      if (at < 1) return;
+      tester.testTextInput.updateEditingValue(TextEditingValue(
+        text: text.replaceRange(at - 1, at, ''),
+        selection: TextSelection.collapsed(offset: at - 1),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> digits(WidgetTester tester, String typed) async {
+      for (final d in typed.split('')) {
+        final v = typedIn(tester);
+        final text = v.text, at = v.selection.baseOffset;
+        tester.testTextInput.updateEditingValue(TextEditingValue(
+          text: text.replaceRange(at, at, d),
+          selection: TextSelection.collapsed(offset: at + 1),
+        ));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('in an empty field goes to the one before', (tester) async {
+      await start(tester);
+      await add(tester);
+      await digits(tester, '125');
+      expect(focused(tester, 'heartLower'), isTrue);
+      await backspace(tester);
+      expect(focused(tester, 'heartUpper'), isTrue);
+      expect(find.text('125'), findsOneWidget, reason: 'nothing deleted yet');
+      // The wrong digit, and on again.
+      await backspace(tester);
+      await digits(tester, '8');
+      expect(find.text('128'), findsOneWidget);
+      expect(focused(tester, 'heartLower'), isTrue);
+
+      await digits(tester, '78');
+      expect(focused(tester, 'heartPulse'), isTrue);
+      await digits(tester, '7');
+      await backspace(tester);
+      expect(focused(tester, 'heartPulse'), isTrue, reason: 'just emptied');
+      await backspace(tester);
+      expect(focused(tester, 'heartLower'), isTrue);
+      await backspace(tester);
+      await backspace(tester);
+      expect(focused(tester, 'heartLower'), isTrue);
+      await backspace(tester);
+      expect(focused(tester, 'heartUpper'), isTrue);
+      await backspace(tester);
+      expect(focused(tester, 'heartUpper'), isTrue);
+      expect(find.text('12'), findsOneWidget);
+    });
+
+    testWidgets('all of a number cleared at once: still in its field',
+        (tester) async {
+      await start(tester, readings: [evening]);
+      await tester.tap(find.byKey(const Key('reading-e')));
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(find.byKey(const Key('heartPulse')));
+      tester.testTextInput.updateEditingValue(TextEditingValue.empty);
+      await tester.pumpAndSettle();
+      expect(focused(tester, 'heartPulse'), isTrue);
+      await digits(tester, '1234');
+      expect(saved().single.pulse, 123, reason: 'three at most');
+    });
+  });
+
   testWidgets('accessible: tap targets, labels, contrast', (tester) async {
     final semantics = tester.ensureSemantics();
     Future<void> check() async {

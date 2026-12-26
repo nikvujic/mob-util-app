@@ -21,6 +21,21 @@ class HeartNotifier extends StateNotifier<HeartBook> {
           if (r.id != id) r,
       ]);
 
+  void deleteAll(Set<String> ids) => state = HeartBook([
+        for (final r in state.readings)
+          if (!ids.contains(r.id)) r,
+      ]);
+
+  /// [deleted] ones back, as they were (Undo).
+  void restore(List<HeartReading> deleted) {
+    final ids = {for (final r in deleted) r.id};
+    state = HeartBook([
+      for (final r in state.readings)
+        if (!ids.contains(r.id)) r,
+      ...deleted,
+    ]);
+  }
+
   void replaceAll(HeartBook book) => state = book;
 }
 

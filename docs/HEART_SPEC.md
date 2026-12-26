@@ -118,7 +118,8 @@ the two numbers decides.
   dropping it silently (likewise a number out of range, or a note with no
   numbers); a number being typed again leaves what was saved.
 - Upper, lower and pulse side by side with a number keyboard; a full
-  number moves on to the next field. Then palpitations, the note, and when.
+  number moves on to the next field; backspace in an empty one goes back to
+  the one before, deleting nothing yet (2.18.0). Then palpitations, the note, and when.
 - **When (required):** now by default; the date and the time can each be
   changed. **Round** takes the time to the nearest half hour (13:13 to
   13:00, 13:20 to 13:30, 15:36 to 15:30; halfway goes up, and past
@@ -147,6 +148,9 @@ the two numbers decides.
 - **Proposed**, so that it isn't the main page's list again: one compact
   row each under month headings, with a filter: *All*, *Blood pressure*,
   *Pulse*, *Palpitations*, *With a note*.
+- **Required** (2.18.0): holding one picks it, then taps pick more;
+  Select all (those shown) and Delete (asked first, with Undo) at the
+  bottom. Filtering drops the hidden ones from the picked.
 
 ## 8. Data
 

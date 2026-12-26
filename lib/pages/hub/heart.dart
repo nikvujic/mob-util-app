@@ -591,11 +591,21 @@ class ReadingRow extends StatelessWidget {
   final String leading;
   final double leadingWidth;
 
+  /// In place of opening it, where several can be picked (History).
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// Picked or not, marked at its end; null outside selection mode.
+  final bool? selected;
+
   const ReadingRow({
     super.key,
     required this.reading,
     required this.leading,
     this.leadingWidth = 52,
+    this.onTap,
+    this.onLongPress,
+    this.selected,
   });
 
   Widget _value(BuildContext context, String? value, String? band,
@@ -632,8 +642,10 @@ class ReadingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final r = reading;
-    return InkWell(
-      onTap: () => openHeartPage(context, HeartReadingPage(readingId: r.id)),
+    final row = InkWell(
+      onTap: onTap ??
+          () => openHeartPage(context, HeartReadingPage(readingId: r.id)),
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
         child: Row(
@@ -691,8 +703,24 @@ class ReadingRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (selected case final selected?)
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Icon(
+                  selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: selected ? colors.accent : colors.textHint,
+                ),
+              ),
           ],
         ),
+      ),
+    );
+    if (selected == null) return row;
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: selected! ? colors.cardSelected : Colors.transparent,
+        child: row,
       ),
     );
   }
