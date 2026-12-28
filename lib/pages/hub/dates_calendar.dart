@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:the_app/core/format.dart';
@@ -8,11 +6,10 @@ import 'package:the_app/models/date_entry.dart';
 import 'package:the_app/pages/hub/dates.dart';
 
 /// Birthdays & dates on a month calendar (it goes forward
-/// too): weeks as rows, Monday first, a day with dates
-/// in their colours (its circle filled, split if several;
-/// before, dots under it), today's number in the accent, the picked day
-/// ringed. A year back and a year ahead; it opens
-/// on this month.
+/// too): weeks as rows, Monday first, each day a rounded square, as
+/// Medicine's but smaller. One with dates is in their colours
+/// ([DateMarkPainter]), today outlined, the picked day ringed. A year back
+/// and a year ahead; it opens on this month.
 class DatesCalendar extends StatefulWidget {
   final DateBook book;
   final DateTime today;
@@ -30,8 +27,9 @@ class DatesCalendar extends StatefulWidget {
   /// Months before this one, and after it.
   static const reach = 12;
 
-  static const cell = 32.0;
-  static const row = 40.0;
+  static const cell = 36.0;
+  static const gap = 4.0;
+  static const row = cell + gap;
 
   /// Six weeks fit any month.
   static const height = 24 + 6 * row;
@@ -201,8 +199,7 @@ class _Day extends StatelessWidget {
     final colors = context.colors;
     final isToday = day == today;
     final isPicked = day == picked;
-    // The day's circle in its dates' colours: one colour filled, several split in slices; several of one
-    // colour, a border.
+    // Each of its dates' colours once.
     final kinds = [
       for (final d in dates)
         if (!dates.takeWhile((o) => o != d).any((o) => o.type == d.type))
@@ -219,31 +216,27 @@ class _Day extends StatelessWidget {
         key: Key('datesDay-$key'),
         behavior: HitTestBehavior.opaque,
         onTap: () => onDay(day),
-        child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(DatesCalendar.gap / 2),
           child: CustomPaint(
             key: Key('datesMark-$key'),
             painter: DateMarkPainter(
               colours: kinds,
-              several: dates.length > kinds.length,
-              border: colors.textPrimary,
+              count: dates.length,
+              empty: colors.card,
+              ink: DateColours.ink,
+              today: isToday ? colors.textPrimary : null,
               picked: isPicked ? colors.accent : null,
             ),
-            child: SizedBox(
-              width: DatesCalendar.cell,
-              height: DatesCalendar.cell,
-              child: Center(
-                child: Text(
-                  '${day.day}',
-                  style: TextStyle(
-                    color: kinds.isNotEmpty
-                        ? DateColours.ink
-                        : isToday
-                            ? colors.accent
-                            : colors.textPrimary,
-                    fontWeight: isToday || dates.isNotEmpty
-                        ? FontWeight.w700
-                        : FontWeight.w400,
-                  ),
+            child: Center(
+              child: Text(
+                '${day.day}',
+                style: TextStyle(
+                  color:
+                      kinds.isNotEmpty ? DateColours.ink : colors.textPrimary,
+                  fontWeight: isToday || dates.isNotEmpty
+                      ? FontWeight.w700
+                      : FontWeight.w400,
                 ),
               ),
             ),
@@ -254,66 +247,85 @@ class _Day extends StatelessWidget {
   }
 }
 
-/// A day's mark on the Dates calendar: a circle in its dates'
-/// [colours] (each a slice, from the top, clockwise), with a [border] when
-/// it has [several] dates of one colour, and a ring in [picked] when it's
-/// the picked day.
+/// A day's square on the Dates calendar: in its dates' [colours], side by
+/// side ([empty] with none), a dot in [ink] for each of its dates if it
+/// has more than one ([count]), outlined in [today] if it's today, and
+/// smaller within a ring in [picked] if it's the picked day.
 class DateMarkPainter extends CustomPainter {
   final List<Color> colours;
-  final bool several;
-  final Color border;
+  final int count;
+  final Color empty;
+  final Color ink;
+  final Color? today;
   final Color? picked;
 
   const DateMarkPainter({
     required this.colours,
-    required this.several,
-    required this.border,
+    required this.count,
+    required this.empty,
+    required this.ink,
+    this.today,
     this.picked,
   });
 
-  /// The circle's radius, within the cell (room for the picked ring).
-  static const radius = 13.0;
+  static const _corner = 8.0;
+
+  /// No more dots than fit; the day's own list has them all.
+  static const _mostDots = 4;
+
+  int get dots => count < 2 ? 0 : count.clamp(2, _mostDots);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final centre = size.center(Offset.zero);
-    final circle = Rect.fromCircle(center: centre, radius: radius);
-    final paint = Paint()..isAntiAlias = true;
-    if (colours.length == 1) {
-      canvas.drawCircle(centre, radius, paint..color = colours.single);
-    } else {
-      final sweep = 2 * math.pi / colours.length;
-      for (final (i, colour) in colours.indexed) {
-        canvas.drawArc(circle, -math.pi / 2 + i * sweep, sweep, true,
-            paint..color = colour);
-      }
+    final whole = Offset.zero & size;
+    RRect outline(double inset) => RRect.fromRectAndRadius(
+        whole.deflate(inset), Radius.circular(_corner - inset / 2));
+    Paint line(Color colour) => Paint()
+      ..color = colour
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+
+    final inset = picked == null ? 0.0 : 4.0;
+    final square = outline(inset);
+    canvas.save();
+    canvas.clipRRect(square);
+    final fills = colours.isEmpty ? [empty] : colours;
+    final width = square.width / fills.length;
+    for (final (i, colour) in fills.indexed) {
+      canvas.drawRect(
+        Rect.fromLTWH(
+            square.left + i * width, square.top, width, square.height),
+        // Side by side with no seam between.
+        Paint()
+          ..color = colour
+          ..isAntiAlias = false,
+      );
     }
-    if (several && colours.isNotEmpty) {
+    canvas.restore();
+
+    const apart = 6.0;
+    for (var i = 0; i < dots; i++) {
       canvas.drawCircle(
-          centre,
-          radius - 1,
-          paint
-            ..color = border
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2);
+        Offset(
+            whole.center.dx + (i - (dots - 1) / 2) * apart, square.bottom - 5),
+        1.75,
+        Paint()..color = ink,
+      );
     }
-    final ring = picked;
-    if (ring != null) {
-      canvas.drawCircle(
-          centre,
-          radius + 2.5,
-          Paint()
-            ..isAntiAlias = true
-            ..color = ring
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5);
+    if (today case final colour?) {
+      canvas.drawRRect(outline(inset + 1), line(colour));
+    }
+    if (picked case final colour?) {
+      canvas.drawRRect(outline(1), line(colour));
     }
   }
 
   @override
   bool shouldRepaint(DateMarkPainter old) =>
       !listEquals(old.colours, colours) ||
-      old.several != several ||
-      old.border != border ||
+      old.count != count ||
+      old.empty != empty ||
+      old.ink != ink ||
+      old.today != today ||
       old.picked != picked;
 }

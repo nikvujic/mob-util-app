@@ -12,11 +12,10 @@ answers are in; **Decided** marks them.
 - Its name in the Hub: **Dates** (decided).
 - **A month calendar** on top, the food tracker's kind (since removed) (weeks as rows,
   Monday first, swipe or ‹ › for other months; this month first). A day
-  with a date on it shows a **small dot in its type's colour** (two or
-  more: up to three dots); today is ringed. Instead, the day's
-  circle is in its dates' colours (as Food's rated days): one kind
-  filled, several kinds in slices, two or more of one kind with a
-  border; the picked day ringed. Unlike Food it goes forward
+  is a rounded square, as Medicine's but smaller, filled in its dates'
+  colours: several kinds side by side, and a dot for each date (up to
+  four) when there are two or more; today is outlined, the picked day
+  ringed (2.18.1). Unlike Food it goes forward
   too (months to come), a year each way.
 - **A tap on a day** shows that day's dates under the calendar (title,
   type, "turns 31"), and **+** then adds one on that day.

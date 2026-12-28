@@ -6,6 +6,14 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.18.1] - 2026-12-28
+
+### Changed
+- **Dates**: the calendar looks like Medicine's, at the size it had: each
+  day a rounded square, filled in its dates' colours (side by side when
+  they differ), with a dot for each date when there are several. Today is
+  outlined, and the picked day has a ring.
+
 ## [2.18.0] - 2026-12-26
 
 ### Added

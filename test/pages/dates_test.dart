@@ -114,7 +114,7 @@ void main() {
   });
 
   testWidgets(
-      'the calendar: a dot per date in its colour; a tap shows the day '
+      'the calendar: a day in its dates\' colours; a tap shows the day '
       '(again: what is coming); a month ahead', (tester) async {
     await openDates(tester, start: [
       date('Ana', 24, 10),
@@ -124,11 +124,12 @@ void main() {
     DateMarkPainter mark(String day) =>
         tester.widget<CustomPaint>(find.byKey(Key('datesMark-$day'))).painter!
             as DateMarkPainter;
-    // The circle in their colours, split; a border for several
-    // of one colour.
+    // In their colours, side by side; a dot for each of several.
     expect(mark('2026-10-24').colours,
         [DateType.birthday.colour, DateType.anniversary.colour]);
-    expect(mark('2026-10-24').several, isFalse);
+    expect(mark('2026-10-24').dots, 2);
+    expect(mark('2026-10-15').today, isNotNull);
+    expect(mark('2026-10-24').today, isNull);
     expect(mark('2026-10-23').colours, isEmpty);
     await tester.tap(find.byKey(const Key('datesDay-2026-10-24')));
     await tester.pumpAndSettle();
@@ -144,6 +145,7 @@ void main() {
     await tap(tester, find.byKey(const Key('datesMonthAfter')));
     expect(find.text('November 2026'), findsOneWidget);
     expect(mark('2026-11-3').colours, [DateType.holiday.colour]);
+    expect(mark('2026-11-3').dots, 0, reason: 'only one');
   });
 
   testWidgets(
@@ -435,7 +437,7 @@ void main() {
 
   testWidgets(
       'a day with two dates of one kind: its colour once, with '
-      'a border; picked, ringed', (tester) async {
+      'a dot for each; picked, ringed', (tester) async {
     await openDates(tester, start: [
       date('Ana', 24, 10),
       date('Bo', 24, 10),
@@ -444,7 +446,7 @@ void main() {
         .widget<CustomPaint>(find.byKey(const Key('datesMark-2026-10-24')))
         .painter! as DateMarkPainter;
     expect(mark().colours, [DateType.birthday.colour]);
-    expect(mark().several, isTrue);
+    expect(mark().dots, 2);
     expect(mark().picked, isNull);
     await tester.tap(find.byKey(const Key('datesDay-2026-10-24')));
     await tester.pumpAndSettle();
