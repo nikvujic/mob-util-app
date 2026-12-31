@@ -1363,9 +1363,9 @@ class PipBrain {
   static const previewLength = 17.0;
   static const busPreviewRide = 4.0;
 
-  /// How far into his break counts as just starting (about a minute and
-  /// a half of the half hour).
-  static const breakJustStarted = 0.05;
+  /// By this long into his break (seconds) he's at the table, however
+  /// wide the room he runs up to it in.
+  static const breakSeated = 30.0;
 
   /// Away this long, his run is taken up afresh ([freshOut]).
   static const outStale = Duration(seconds: 10);

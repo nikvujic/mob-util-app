@@ -674,8 +674,8 @@ class _Link implements PipLink {
     if (at == null || !_pip.onBreakAt(now)) {
       return (onBreak: false, breakDone: 0);
     }
-    final done =
-        now.difference(at).inSeconds / PipAdventure.breakLength.inSeconds;
+    final done = now.difference(at).inMilliseconds /
+        PipAdventure.breakLength.inMilliseconds;
     return (onBreak: true, breakDone: done.clamp(0.0, 1.0));
   }
 

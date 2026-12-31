@@ -159,6 +159,23 @@ void main() {
     expect(b.run!.phase, RunPhase.arriving);
   });
 
+  test('opened a few seconds into his break: that far on his way', () {
+    double tavern(PipBrain b) => b.run!.tavernAt! - b.run!.shift;
+    for (final seconds in [1, 3, 5]) {
+      // Watched from its start in one room, opened by then in another.
+      final watched = standing()
+        ..adventure((onBreak: true, breakDone: 0.0), animate: false);
+      steps(watched, seconds.toDouble());
+      final opened = standing()
+        ..adventure((onBreak: true, breakDone: seconds / 1800), animate: false);
+      expect(opened.run!.phase, watched.run!.phase, reason: '$seconds s');
+      expect(tavern(opened), closeTo(tavern(watched), 3), reason: '$seconds s');
+    }
+    final later = standing()
+      ..adventure((onBreak: true, breakDone: 30 / 1800), animate: false);
+    expect(later.run!.phase, RunPhase.sitting);
+  });
+
   test('opened during his break: at the table, eating', () {
     final b = standing();
     b.adventure((onBreak: true, breakDone: 0.1), animate: false);

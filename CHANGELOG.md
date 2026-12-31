@@ -6,6 +6,14 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.18.2] - 2026-12-31
+
+### Fixed
+- **Pip** runs up to the tavern for his break only once. Opening his page,
+  or the menu again, in the first minute and a half of it had him start
+  over each time; now he's as far on as he is: still on his way in the
+  first seconds, then at the table.
+
 ## [2.18.1] - 2026-12-28
 
 ### Changed

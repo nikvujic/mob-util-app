@@ -119,6 +119,8 @@ Built in v1.25.0; skiing (section 8) and the inventory still to come.
   the table and he eats. At the end he gets up, draws the sword and the
   ground moves again.
 - **Skiing**: the same at a mountain hut, with a **hot chocolate**.
+- Opened partway, he's as far into it as it is: on his way to the tavern
+  in its first seconds, then at the table (2.18.2).
 - Later: more break events.
 
 ## 5. Levels and titles

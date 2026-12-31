@@ -162,17 +162,35 @@ extension PipBrainOutings on PipBrain {
       // edge: out on his field first.
       if (animate && (atHome || _offEdge)) return;
       _setOut();
-      // Opened as his break starts: seen starting (he runs up
-      // to the tavern); later in it, simply at the table.
-      if (out.onBreak &&
-          !animate &&
-          out.breakDone >= PipBrain.breakJustStarted) {
-        _out.run!.seated();
-      } else {
-        _out.run!.start(animate: animate);
-      }
+      _out.run!.start(animate: animate);
     }
+    // Opened on his break: as far into it as it is, alike in every room.
+    if (out.onBreak && !animate) _joinBreak(out);
     _out.run!.want(onBreak: out.onBreak, done: out.breakDone);
+  }
+
+  /// Puts him where his break has him by now: it began when he was first
+  /// looked at, so he runs up to the tavern then; a few seconds later
+  /// he's that far on his way, and after that at the table. (Each room
+  /// opened in its first minute and a half had him run up to it again.)
+  void _joinBreak(PipOut out) {
+    final gone = out.breakDone * PipAdventure.breakLength.inSeconds;
+    _setOut();
+    final run = _out.run!;
+    if (gone >= PipBrain.breakSeated) {
+      run.seated();
+    } else {
+      run
+        ..start(animate: false)
+        ..want(onBreak: true, done: out.breakDone);
+      const step = 0.05;
+      for (var t = step; t <= gone; t += step) {
+        run.step(step);
+      }
+      run.buzzes.clear();
+    }
+    x = run.x;
+    facingRight = run.facingRight;
   }
 
   /// His room opened again on him out a while after it was

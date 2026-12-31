@@ -237,6 +237,64 @@ void main() {
     });
   }
 
+  testWidgets(
+      'his break begun in the menu, then his page opened, then the menu '
+      'again: he runs up to the tavern once', (tester) async {
+    final began = DateTime(2026, 11, 21, 14, 10);
+    final link = FakePipLink()
+      ..at = began
+      ..running = 600;
+    // A Pip each: the menu's, and his page's.
+    final menu = PipBrain(random: math.Random(3));
+    final page = PipBrain(random: math.Random(4));
+    void clock() {
+      final s = link.at!.difference(began).inMilliseconds / 1000;
+      link.out = (onBreak: true, breakDone: s / 1800);
+    }
+
+    /// [brain]'s room opened for [seconds]: his moments in it.
+    Future<Set<RunPhase>> look(PipBrain brain, int seconds) async {
+      await tester.pumpWidget(const SizedBox());
+      link.at = link.at!.add(const Duration(seconds: 1));
+      clock();
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 400,
+              child: PipRoom(
+                key: UniqueKey(),
+                brain: brain,
+                animate: true,
+                link: link,
+                scene: PipScene.at(PipPlace.room, link.at!),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      final seen = <RunPhase>{};
+      for (var i = 0; i < seconds * 10; i++) {
+        link.at = link.at!.add(const Duration(milliseconds: 100));
+        clock();
+        await tester.pump(const Duration(milliseconds: 100));
+        seen.add(brain.run!.phase);
+      }
+      return seen;
+    }
+
+    link.at = began.subtract(const Duration(seconds: 1));
+    expect(await look(menu, 15), contains(RunPhase.arriving));
+    expect(menu.run!.phase, RunPhase.sitting);
+    expect(await look(page, 10), {RunPhase.sitting});
+    expect(await look(menu, 10), {RunPhase.sitting});
+    expect(await look(page, 3), {RunPhase.sitting});
+  });
+
   // Whatever his life says when his room's opened (or the
   // app's brought back), the first look finds him settled in it: none of
   // the in-betweens (waking, falling asleep, running out, setting off)
