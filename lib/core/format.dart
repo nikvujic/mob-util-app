@@ -103,6 +103,13 @@ String formatMinutes(int minutes) =>
 String formatDayMonth(int day, int month, [int? year]) =>
     '$day ${_monthsLong[month - 1]}${year == null ? '' : ' $year'}';
 
+/// A date as much as is known of it: `24 October 1995`, `24 October`, or
+/// `1995`.
+String formatKnownDate({int? day, int? month, int? year}) =>
+    day == null || month == null
+        ? '${year ?? ''}'
+        : formatDayMonth(day, month, year);
+
 /// `October 2026` (a month's title, e.g. on a calendar).
 String formatMonth(DateTime month) =>
     '${_monthsLong[month.month - 1]} ${month.year}';

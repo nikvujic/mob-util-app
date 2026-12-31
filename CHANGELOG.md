@@ -6,6 +6,16 @@ Release with the installable APK.
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-31
+
+### Added
+- **People**: a birthday or a date of death can be **only the year**
+  (*Only the year*, under each date). Ages worked out from a year alone say
+  so ("about 84", "~68" on the board). A birthday needs its day to be in
+  Dates, so one made a year alone leaves it (it asks first).
+- **People**: someone can be added with **no name**, just a date of birth or
+  death; they're shown as *Unnamed* until they have one.
+
 ## [2.18.2] - 2026-12-31
 
 ### Fixed

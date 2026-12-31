@@ -110,8 +110,9 @@ class Backup {
   /// backups (the format's otherwise the same, so still 33);
   /// 34 = a zip, with the Documents page (`documents`, as in
   /// `documents.json`, and its pictures beside the document);
-  /// 35 = blood pressure and pulse (`heart`, as in `heart.json`).
-  static const version = 35;
+  /// 35 = blood pressure and pulse (`heart`, as in `heart.json`);
+  /// 36 = a person's date may be a year alone (in `people`).
+  static const version = 36;
 
   /// The document's name in the zip.
   static const documentEntry = 'backup.json';

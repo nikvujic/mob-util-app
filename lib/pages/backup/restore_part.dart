@@ -185,8 +185,7 @@ class _RestorePartPageState extends ConsumerState<RestorePartPage> {
         'People',
         [
           for (final p in b.people)
-            plain(p.id, p.name.trim().isEmpty ? 'Unnamed' : p.name,
-                p.deceased ? 'Deceased' : p.gender.label),
+            plain(p.id, p.shownName, p.deceased ? 'Deceased' : p.gender.label),
         ],
         ids(ref.watch(peopleProvider).people, (p) => p.id),
       ),

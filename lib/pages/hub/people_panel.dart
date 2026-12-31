@@ -51,7 +51,7 @@ class PersonPanel extends ConsumerStatefulWidget {
   /// Another person picked from this one's relations.
   final ValueChanged<String> onSelect;
 
-  /// Closed: Done on a new person with no name, Delete, or ×.
+  /// Closed: Done on a new person with no name or date, Delete, or ×.
   final VoidCallback onClose;
 
   const PersonPanel({
@@ -123,13 +123,14 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
 
-  /// The draft changed: kept once it has a name (spec: saved as you go).
+  /// The draft changed: kept once it has a name, or a date of birth or
+  /// death (spec: saved as you go).
   void _change(Person next) {
     setState(() {
       _draft = next;
       _dirty = true;
     });
-    if (next.name.trim().isEmpty) return;
+    if (!next.worthKeeping) return;
     _people.save(next.copyWith(name: next.name.trim()));
     // Saving may have tied a birthday to a date.
     final saved = ref.read(peopleProvider).byId(next.id);
@@ -145,6 +146,14 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
         _snapshot();
       });
 
+  /// Whether [next] would leave someone kept with nothing to know them by
+  /// (their only date going, no name); says so.
+  bool _leavesNothing(Person next) {
+    if (!_kept || next.worthKeeping) return false;
+    _toast('Give them a name first');
+    return true;
+  }
+
   /// Done: the changes kept, nothing asked.
   void _done() {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -152,7 +161,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
       widget.onClose();
       return;
     }
-    // A name cleared isn't kept: the last one stays.
+    // A name cleared with no date either isn't kept: the last one stays.
     final saved = ref.read(peopleProvider).byId(_draft.id)!;
     _name.text = saved.name;
     setState(() {
@@ -225,6 +234,50 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
     people.remove(_draft.id);
   }
 
+  /// A year typed ([current] to start with); null if dismissed.
+  Future<int?> _askYear(String hint, int? current) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final last = ref.read(clockProvider)().year;
+    int? year(String text) => switch (int.tryParse(text)) {
+          final y? when y >= 1000 && y <= last => y,
+          _ => null,
+        };
+    final typed = await showTextInputSheet(
+      context,
+      hint: hint,
+      initialValue: current == null ? '' : '$current',
+      keyboardType: TextInputType.number,
+      check: (text) =>
+          year(text) == null ? 'A year up to $last, like 1931' : null,
+    );
+    return typed == null ? null : year(typed);
+  }
+
+  /// Only the year known. It can't be in Dates, so one there goes (asked
+  /// first: its reminders and note go with it).
+  Future<void> _pickBirthYear() async {
+    final year = await _askYear('Year of birth', _draft.birthday?.year);
+    if (year == null || !mounted) return;
+    if (_draft.dateId != null) {
+      final ok = await showConfirmDialog(
+        context,
+        title: 'Keep only the year?',
+        message: 'Without its day, their birthday leaves the Dates page, '
+            'with its reminders and note.',
+        confirmLabel: 'Keep year',
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+    }
+    _change(_draft.copyWith(birthday: () => PersonDate.yearOnly(year)));
+  }
+
+  Future<void> _pickDeathYear() async {
+    final year = await _askYear('Year of death', _draft.diedOn?.year);
+    if (year == null || !mounted) return;
+    _change(_draft.copyWith(diedOn: () => PersonDate.yearOnly(year)));
+  }
+
   Future<void> _pickBirthday() async {
     final today = ref.read(clockProvider)();
     final b = _draft.birthday;
@@ -233,7 +286,9 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
       today: today,
       first: DateTime(1880),
       last: today,
-      value: b == null ? null : DateTime(b.year ?? today.year, b.month, b.day),
+      value: b == null
+          ? null
+          : DateTime(b.year ?? today.year, b.month ?? 1, b.day ?? 1),
       helpText: 'Birthday',
     );
     if (picked == null || !mounted) return;
@@ -246,6 +301,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
   /// Asked first; with it goes their date in Dates, and its
   /// reminders and note.
   Future<void> _clearBirthday() async {
+    if (_leavesNothing(_draft.copyWith(birthday: () => null))) return;
     final ok = await showConfirmDialog(
       context,
       title: 'Remove birthday?',
@@ -323,11 +379,6 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
       ),
     );
     if (picked == null || !mounted) return;
-    // Taken over, it's theirs: kept now, with a name.
-    if (_draft.name.trim().isEmpty) {
-      _toast('Give them a name first');
-      return;
-    }
     _change(_draft);
     setState(() => _draft = _people.takeBirthday(_draft, picked));
   }
@@ -340,7 +391,9 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
       today: today,
       first: DateTime(1880),
       last: today,
-      value: d == null ? null : DateTime(d.year ?? today.year, d.month, d.day),
+      value: d == null
+          ? null
+          : DateTime(d.year ?? today.year, d.month ?? 1, d.day ?? 1),
       helpText: 'Date of death',
     );
     if (picked == null || !mounted) return;
@@ -368,7 +421,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
     final otherId = await pickPerson(context, others, title: 'Related to');
     if (otherId == null || !mounted) return;
     final other = book.byId(otherId)!;
-    final kind = await showChoicesSheet(context, other.name, const [
+    final kind = await showChoicesSheet(context, other.shownName, const [
       (Icons.north, 'Their parent', 'parent'),
       (Icons.south, 'Their child', 'child'),
       (Icons.favorite_border, 'Partner', 'partner'),
@@ -403,7 +456,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
     // What followed from it, said.
     final also = [
       for (final id in _people.lastAlso)
-        ref.read(peopleProvider).byId(id)?.name ?? '',
+        ref.read(peopleProvider).byId(id)?.shownName ?? '',
     ];
     if (also.isEmpty) return;
     _toast(kind == 'sibling'
@@ -438,7 +491,9 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              _editing ? (_kept ? 'Edit person' : 'New person') : person.name,
+              _editing
+                  ? (_kept ? 'Edit person' : 'New person')
+                  : person.shownName,
               key: const Key('personPanelTitle'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -530,16 +585,17 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
     final colors = context.colors;
     final age = person.ageAt(now);
     final b = person.birthday, d = person.diedOn;
+    final about = person.ageIsAbout ? 'about ' : '';
     final hideNotes = ref.watch(preferencesProvider).hidePeopleNotes;
     final lines = <String>[
       if (b != null)
-        'Born ${formatDayMonth(b.day, b.month, b.year)}'
-            '${!person.deceased && age != null ? ' · $age' : ''}',
+        'Born ${_known(b)}'
+            '${!person.deceased && age != null ? ' · $about$age' : ''}',
       if (person.deceased)
         d == null
             ? 'Deceased'
-            : 'Died ${formatDayMonth(d.day, d.month, d.year)}'
-                '${age == null ? '' : ' · lived to $age'}',
+            : 'Died ${_known(d)}'
+                '${age == null ? '' : ' · lived to $about$age'}',
       [
         person.gender.label,
         if (book.mainId == person.id) 'main person',
@@ -573,7 +629,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 leading: _smallAvatar(other, now),
-                title: Text(other.name),
+                title: Text(other.shownName),
                 subtitle: Text(relationName(r, person.id, other)),
                 onTap: () => widget.onSelect(other.id),
               ),
@@ -619,6 +675,28 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
     );
   }
 
+  static String _known(PersonDate d) =>
+      formatKnownDate(day: d.day, month: d.month, year: d.year);
+
+  /// Under a date: only its year known, or ([yearOnly]) all of it after
+  /// all.
+  Widget _yearLink(String key,
+          {required bool yearOnly,
+          required VoidCallback onYear,
+          required VoidCallback onFull}) =>
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          // In line with the rows' text.
+          padding: const EdgeInsets.only(left: 28),
+          child: TextButton(
+            key: Key(key),
+            onPressed: yearOnly ? onFull : onYear,
+            child: Text(yearOnly ? 'Set the full date' : 'Only the year'),
+          ),
+        ),
+      );
+
   Widget _smallAvatar(Person p, DateTime now) => PeopleAvatar(
         age: p.ageGroupAt(now).index,
         female: p.gender == Gender.female,
@@ -630,6 +708,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
     final colors = context.colors;
     final p = _draft;
     final b = p.birthday;
+    final birthDay = b?.day, birthMonth = b?.month;
     final kept = book.byId(p.id) != null;
     final freeBirthdays = _people.freeBirthdays();
     // Every row's text in one column, behind an icon.
@@ -667,14 +746,16 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
                 key: const Key('personBirthday'),
                 contentPadding: pad,
                 leading: const Icon(Icons.cake_outlined),
-                title: Text(b == null
-                    ? 'Set birthday'
-                    : formatDayMonth(b.day, b.month, b.year)),
-                subtitle: p.dateId == null
-                    ? null
-                    : Text('In Dates too',
-                        style: TextStyle(color: colors.textHint)),
-                onTap: _pickBirthday,
+                title: Text(b == null ? 'Set birthday' : _known(b)),
+                subtitle: b != null && b.isYearOnly
+                    ? Text('Not in Dates without its day',
+                        style: TextStyle(color: colors.textHint))
+                    : p.dateId == null
+                        ? null
+                        : Text('In Dates too',
+                            style: TextStyle(color: colors.textHint)),
+                onTap:
+                    b != null && b.isYearOnly ? _pickBirthYear : _pickBirthday,
               ),
             ),
             if (b != null)
@@ -693,7 +774,11 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
               ),
           ],
         ),
-        if (b != null)
+        _yearLink('personBirthYear',
+            yearOnly: b?.isYearOnly ?? false,
+            onYear: _pickBirthYear,
+            onFull: _pickBirthday),
+        if (b != null && birthDay != null && birthMonth != null)
           SwitchListTile(
             key: const Key('personYearKnown'),
             contentPadding: pad,
@@ -704,12 +789,13 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
             onChanged: (known) => known
                 ? _pickBirthday()
                 : _change(_draft.copyWith(
-                    birthday: () => PersonDate(day: b.day, month: b.month),
+                    birthday: () =>
+                        PersonDate(day: birthDay, month: birthMonth),
                   )),
           ),
         // Their birthday shown in Dates (its overview and
         // reminders), or kept to People.
-        if (b != null)
+        if (b != null && !b.isYearOnly)
           SwitchListTile(
             key: const Key('personInDates'),
             contentPadding: pad,
@@ -726,19 +812,25 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
           secondary: const Icon(Icons.local_florist_outlined),
           title: const Text('Deceased'),
           value: p.deceased,
-          onChanged: (v) => _change(_draft.copyWith(deceased: v)),
+          onChanged: (v) {
+            final next = _draft.copyWith(deceased: v);
+            if (!_leavesNothing(next)) _change(next);
+          },
         ),
-        if (p.deceased)
+        if (p.deceased) ...[
           ListTile(
             key: const Key('personDiedOn'),
             contentPadding: pad,
             leading: const Icon(Icons.event_busy_outlined),
-            title: Text(p.diedOn == null
-                ? 'Set date of death'
-                : formatDayMonth(
-                    p.diedOn!.day, p.diedOn!.month, p.diedOn!.year)),
-            onTap: _pickDeath,
+            title: Text(
+                p.diedOn == null ? 'Set date of death' : _known(p.diedOn!)),
+            onTap: p.diedOn?.isYearOnly ?? false ? _pickDeathYear : _pickDeath,
           ),
+          _yearLink('personDeathYear',
+              yearOnly: p.diedOn?.isYearOnly ?? false,
+              onYear: _pickDeathYear,
+              onFull: _pickDeath),
+        ],
         _sectionTitle('RELATIONS'),
         for (final r in book.of(p.id))
           if (book.byId(r.otherThan(p.id)) case final other?)
@@ -755,7 +847,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
                   contentPadding: const EdgeInsets.only(left: 10, right: 2),
                   dense: true,
                   leading: _smallAvatar(other, now),
-                  title: Text(other.name,
+                  title: Text(other.shownName,
                       style: TextStyle(color: colors.textPrimary)),
                   subtitle: Text(relationName(r, p.id, other)),
                   trailing: IconButton(
@@ -779,7 +871,7 @@ class _PersonPanelState extends ConsumerState<PersonPanel> {
           ),
         ),
         if (!kept)
-          Text('Give them a name to add relations.',
+          Text('Give them a name or a date to add relations.',
               style: TextStyle(color: colors.textHint, fontSize: 13)),
         const SizedBox(height: 8),
         SwitchListTile(
@@ -853,8 +945,9 @@ class _PersonPickerState extends State<_PersonPicker> {
     final q = _query.trim().toLowerCase();
     final shown = [
       for (final p in widget.people)
-        if (q.isEmpty || p.name.toLowerCase().contains(q)) p,
-    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        if (q.isEmpty || p.shownName.toLowerCase().contains(q)) p,
+    ]..sort((a, b) =>
+        a.shownName.toLowerCase().compareTo(b.shownName.toLowerCase()));
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -877,7 +970,7 @@ class _PersonPickerState extends State<_PersonPicker> {
                     for (final p in shown.reversed)
                       ListTile(
                         key: Key('pickPerson-${p.id}'),
-                        title: Text(p.name),
+                        title: Text(p.shownName),
                         onTap: () => Navigator.of(context).pop(p.id),
                       ),
                   ],

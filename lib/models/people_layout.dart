@@ -131,7 +131,7 @@ Map<String, (double, double)> _treeLayout(PeopleBook book, Set<String> family) {
       final b = book.byId(id)?.birthday;
       return b == null
           ? 1 << 30
-          : (b.year ?? 9999) * 400 + b.month * 31 + b.day;
+          : (b.year ?? 9999) * 400 + (b.month ?? 0) * 31 + (b.day ?? 0);
     }
 
     double unitKey(List<String> unit) => unit.map(key).reduce(math.min);

@@ -37,32 +37,47 @@ enum AgeGroup {
   }
 }
 
-/// A day of the year, and its year if known (a birthday) or needed (a
-/// date of death has one).
+/// A birthday or a date of death, as much of it as is known: a day of the
+/// year, maybe with its year, or the year alone ([PersonDate.yearOnly]).
 class PersonDate {
-  final int day;
-  final int month;
+  /// Both known, or neither.
+  final int? day;
+  final int? month;
   final int? year;
 
-  const PersonDate({required this.day, required this.month, this.year});
+  const PersonDate({required int this.day, required int this.month, this.year});
+
+  const PersonDate.yearOnly(int this.year)
+      : day = null,
+        month = null;
+
+  /// Only its year is known.
+  bool get isYearOnly => day == null;
 
   Map<String, dynamic> toJson() => {
-        'day': day,
-        'month': month,
+        if (day != null) 'day': day,
+        if (month != null) 'month': month,
         if (year != null) 'year': year,
       };
 
-  factory PersonDate.fromJson(Map<String, dynamic> json) => PersonDate(
-        day: (json['day'] as num).toInt(),
-        month: (json['month'] as num).toInt(),
-        year: (json['year'] as num?)?.toInt(),
-      );
+  factory PersonDate.fromJson(Map<String, dynamic> json) {
+    if (json['day'] == null && json['month'] == null) {
+      return PersonDate.yearOnly((json['year'] as num).toInt());
+    }
+    return PersonDate(
+      day: (json['day'] as num).toInt(),
+      month: (json['month'] as num).toInt(),
+      year: (json['year'] as num?)?.toInt(),
+    );
+  }
 
   /// Whole years from this date (with its year) to [at]; null without a
-  /// year.
+  /// year. With the year alone, one more than it may be.
   int? yearsTo(DateTime at) {
     final y = year;
     if (y == null) return null;
+    final month = this.month, day = this.day;
+    if (month == null || day == null) return at.year - y;
     final before = at.month < month || (at.month == month && at.day < day);
     return at.year - y - (before ? 1 : 0);
   }
@@ -81,7 +96,7 @@ class PersonDate {
 class Person {
   final String id;
 
-  /// The full name.
+  /// The full name; empty if it isn't known (someone with only a date).
   final String name;
   final Gender gender;
   final PersonDate? birthday;
@@ -120,16 +135,33 @@ class Person {
     this.inDates = true,
   });
 
+  /// The name to show.
+  String get shownName => name.trim().isEmpty ? 'Unnamed' : name;
+
+  /// Enough to keep them: a name, or a date of birth or death.
+  bool get worthKeeping =>
+      name.trim().isNotEmpty ||
+      birthday != null ||
+      (deceased && diedOn != null);
+
   /// Their age now (or when they died), in years; null if their birth
   /// year isn't known.
   int? ageAt(DateTime now) {
-    final died = diedOn;
-    if (deceased && died?.year != null) {
-      return birthday
-          ?.yearsTo(DateTime(died!.year!, died.month, died.day.clamp(1, 28)));
+    final died = diedOn, diedYear = diedOn?.year;
+    if (deceased && died != null && diedYear != null) {
+      final month = died.month, day = died.day;
+      return month == null || day == null
+          // Its last day: their birthday that year had been.
+          ? birthday?.yearsTo(DateTime(diedYear, 12, 31))
+          : birthday?.yearsTo(DateTime(diedYear, month, day.clamp(1, 28)));
     }
     return birthday?.yearsTo(now);
   }
+
+  /// [ageAt] may be a year out: only a year is known of a date it's from.
+  bool get ageIsAbout =>
+      (birthday?.isYearOnly ?? false) ||
+      (deceased && (diedOn?.isYearOnly ?? false));
 
   AgeGroup ageGroupAt(DateTime now) => AgeGroup.of(ageAt(now));
 

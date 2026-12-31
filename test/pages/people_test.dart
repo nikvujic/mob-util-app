@@ -216,6 +216,85 @@ void main() {
     expect(book().relations.any((r) => r.label == 'Kum'), isFalse);
   });
 
+  Future<void> typeYear(WidgetTester tester, String year) async {
+    await tester.enterText(find.byType(TextField).last, year);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+      'added with no name, only the year of birth: kept, shown as Unnamed, '
+      'not in Dates; its only date not taken away', (tester) async {
+    await openPeople(tester);
+    await tapKey(tester, 'peopleAdd');
+    await tapKey(tester, 'personBirthYear');
+    await typeYear(tester, '2031');
+    expect(find.text('A year up to 2026, like 1931'), findsOneWidget);
+    expect(book().people, isEmpty);
+    await typeYear(tester, '1931');
+    expect(book().people.single.birthday, const PersonDate.yearOnly(1931));
+    expect(container.read(datesProvider).dates, isEmpty);
+    expect(find.byKey(const Key('personYearKnown')), findsNothing);
+    expect(find.byKey(const Key('personInDates')), findsNothing);
+
+    await tapKey(tester, 'clearBirthday');
+    expect(find.text('Give them a name first'), findsOneWidget);
+    expect(book().people.single.birthday, isNotNull);
+
+    await tapKey(tester, 'personDone');
+    expect(find.text('Unnamed'), findsNWidgets(2), reason: 'box and panel');
+    expect(find.text('Born 1931 · about 95'), findsOneWidget);
+    expect(find.text('~95'), findsOneWidget);
+  });
+
+  testWidgets('added with no name, only the year of death', (tester) async {
+    await openPeople(tester);
+    await tapKey(tester, 'peopleAdd');
+    await tapKey(tester, 'personDeceased');
+    expect(book().people, isEmpty);
+    await tapKey(tester, 'personDeathYear');
+    await typeYear(tester, '1988');
+    expect(book().people.single.diedOn, const PersonDate.yearOnly(1988));
+    await tester.drag(
+        find.byKey(const Key('personForm')), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'personDeceased');
+    expect(book().people.single.deceased, isTrue,
+        reason: 'the only thing known of them');
+    await tapKey(tester, 'personDone');
+    expect(find.text('Died 1988'), findsOneWidget);
+    expect(find.text('† Unnamed'), findsOneWidget);
+  });
+
+  testWidgets(
+      'a full birthday made a year alone leaves Dates, asked first; the full '
+      'date again, and it is back', (tester) async {
+    await openPeople(tester, people: family);
+    container.read(peopleProvider.notifier).save(byName('Ana'));
+    await tester.tap(find.byKey(const Key('person-a')));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'personEdit');
+    expect(container.read(datesProvider).dates, hasLength(1));
+    await tapKey(tester, 'personBirthYear');
+    await typeYear(tester, '1995');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(byName('Ana').birthday!.day, 24);
+    await tapKey(tester, 'personBirthYear');
+    await typeYear(tester, '1995');
+    await tester.tap(find.text('Keep year'));
+    await tester.pumpAndSettle();
+    expect(byName('Ana').birthday, const PersonDate.yearOnly(1995));
+    expect(container.read(datesProvider).dates, isEmpty);
+
+    await tapKey(tester, 'personBirthYear'); // Set the full date
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+        byName('Ana').birthday, const PersonDate(day: 1, month: 1, year: 1995));
+    expect(container.read(datesProvider).dates, hasLength(1));
+  });
+
   testWidgets('a third parent is refused, with why', (tester) async {
     await openPeople(tester, people: family);
     await tester.tap(find.byKey(const Key('person-a')));

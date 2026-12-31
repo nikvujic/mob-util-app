@@ -150,6 +150,25 @@ void main() {
     expect(why('Here:\n```json\n{"people": [{"name": "Ana"}]}\n```'), 'read');
   });
 
+  test('years alone, and someone with no name but a date: out and in', () {
+    final c = phone();
+    add(c, 'Stevan', birthday: const PersonDate.yearOnly(1931));
+    add(c, '', birthday: const PersonDate.yearOnly(1934));
+    final people = c.read(peopleProvider);
+    final read = parsePeople(exportPeople(people.people, people));
+    expect([
+      for (final i in read) (i.person.name, i.person.birthday)
+    ], const [
+      ('Stevan', PersonDate.yearOnly(1931)),
+      ('', PersonDate.yearOnly(1934)),
+    ]);
+    final to = phone();
+    to.read(peopleProvider.notifier).importPeople(read);
+    expect(to.read(peopleProvider).people, hasLength(2));
+    expect(to.read(datesProvider).dates, isEmpty,
+        reason: 'no day to have there');
+  });
+
   test('a relation to someone not in the text, or to themselves, dropped', () {
     final read = parsePeople('{"people": [{"ref": "a", "name": "Ana"}], '
         '"relations": [{"kind": "parent", "from": "a", "to": "b"}, '

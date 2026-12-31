@@ -54,6 +54,39 @@ void main() {
           const PersonDate(day: 1, month: 1).yearsTo(DateTime(2026)), isNull);
     });
 
+    test('years alone: the age by them, about right', () {
+      final now = DateTime(2026, 6, 1);
+      Person who(PersonDate? born, {PersonDate? died}) => Person(
+          id: 'p',
+          name: '',
+          birthday: born,
+          deceased: died != null,
+          diedOn: died);
+      const born = PersonDate.yearOnly(1931);
+      expect((who(born).ageAt(now), who(born).ageIsAbout), (95, true));
+      for (final (b, d, age, about) in const [
+        (born, PersonDate.yearOnly(2015), 84, true),
+        (born, PersonDate(day: 1, month: 2, year: 2015), 84, true),
+        (
+          PersonDate(day: 31, month: 12, year: 1931),
+          PersonDate.yearOnly(2015),
+          84,
+          true
+        ),
+        (
+          PersonDate(day: 1, month: 3, year: 1931),
+          PersonDate(day: 1, month: 2, year: 2015),
+          83,
+          false
+        ),
+        (null, PersonDate.yearOnly(2015), null, true),
+      ]) {
+        final p = who(b, died: d);
+        expect((p.ageAt(now), p.ageIsAbout), (age, about));
+      }
+      expect(PersonDate.fromJson(born.toJson()), born);
+    });
+
     test('a deceased person: their age stops at their death', () {
       final p = Person(
         id: 'm',

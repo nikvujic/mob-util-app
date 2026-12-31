@@ -117,22 +117,25 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
         one: 'person',
         many: 'people',
         items: () => ref.read(peopleProvider).people,
-        nameOf: (p) => p.name.trim().isEmpty ? 'Unnamed' : p.name.trim(),
+        nameOf: (p) => p.shownName.trim(),
         export: (people) => exportPeople(people, ref.read(peopleProvider)),
         parse: parsePeople,
-        importName: (i) => i.person.name,
+        importName: (i) => i.person.shownName,
         importDetail: (i) {
           final b = i.person.birthday;
           final n =
               i.relations.where((r) => r.from == i.ref || r.to == i.ref).length;
           return [
-            if (b != null) 'Born ${formatDayMonth(b.day, b.month, b.year)}',
+            if (b != null)
+              'Born ${formatKnownDate(day: b.day, month: b.month, year: b.year)}',
             if (i.person.deceased) 'Deceased',
             if (n > 0) n == 1 ? '1 relation' : '$n relations',
           ].join(' · ');
         },
         alreadyHere: (i) {
           final name = i.person.name.toLowerCase();
+          // One with no name isn't anyone here.
+          if (name.isEmpty) return false;
           return ref
               .read(peopleProvider)
               .people

@@ -1404,6 +1404,39 @@ void main() {
     });
   });
 
+  group('people.json v2 / v36 backup (years alone, no name)', () {
+    void expectSample(PeopleBook book) {
+      final [stevan, unnamed, marko] = book.people;
+      expect(stevan.birthday, const PersonDate.yearOnly(1931));
+      expect(stevan.diedOn, const PersonDate.yearOnly(2015));
+      expect((unnamed.name, unnamed.shownName), ('', 'Unnamed'));
+      expect(unnamed.diedOn, const PersonDate(day: 4, month: 2, year: 1988));
+      expect(marko.birthday, const PersonDate(day: 12, month: 3, year: 1958));
+      expect(book.relations, hasLength(2));
+    }
+
+    test('people.json version 2 loads, and is written the same', () async {
+      final dir = copyOf('test/fixtures/v36/storage');
+      final storage = await AppStorage.open(directory: dir);
+      expectSample(storage.initialPeople);
+      expect(storage.unreadable, isEmpty);
+      await storage.savePeople(storage.initialPeople);
+      await storage.flush();
+      expect(
+          jsonDecode(File('${dir.path}/people.json').readAsStringSync()),
+          jsonDecode(File('test/fixtures/v36/storage/people.json')
+              .readAsStringSync()));
+    });
+
+    test('v36 backup restores them', () {
+      final file = BackupFile.read(
+              File('test/fixtures/v36/backup-plain.zip').readAsBytesSync())
+          as PlainBackupFile;
+      expectSample(file.backup.people!);
+      expect(file.backup.heart, isNotNull, reason: "v35's too");
+    });
+  });
+
   group('heart.json v1 / v35 backup (blood pressure and pulse)', () {
     void expectSample(HeartBook book) {
       expect(
@@ -1887,6 +1920,10 @@ void main() {
           '07799c2dc60e9e7a5047d7e04be4589e3b13998c65098649ee7552d18fcc0718',
       'test/fixtures/v35/backup-plain.zip':
           '26f48f80a6cd7f84c5c0c58df898ad782bc9e741bc3fa47a5e89b45a8993c635',
+      'test/fixtures/v36/storage/people.json':
+          '84e08481fb03fb70e28b8857aa0a248fe31441a3c9d05b919b58deace01d127b',
+      'test/fixtures/v36/backup-plain.zip':
+          '7e2c827c89d01801a02a13a3970967b77f14382c2f7d3ab00d5c70c913d9ee0b',
       'test/fixtures/v13/storage/settings.json':
           '1e242bfd16f75d65ac0703ef0d59a66ab08de645eb59e67e0fb378df5cf8b717',
       'test/fixtures/v8/storage/layout.json':

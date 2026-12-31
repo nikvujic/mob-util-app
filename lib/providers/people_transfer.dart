@@ -80,7 +80,7 @@ class PersonImport {
 }
 
 /// Reads the people in pasted [text], as exported (even with words or a
-/// code fence around it). Ones with no name are left out, with their
+/// code fence around it). Ones with no name or date are left out, with their
 /// relations. Throws a [FormatException] saying what's wrong.
 List<PersonImport> parsePeople(String text) {
   final start = text.indexOf('{');
@@ -147,13 +147,14 @@ List<PersonImport> parsePeople(String text) {
 
 (String, Person)? _readPerson(Map<String, dynamic> json, String ref) {
   final name = json['name'];
-  if (name is! String || name.trim().isEmpty) return null;
   PersonDate? date(Object? d) {
     if (d is! Map<String, dynamic>) return null;
     try {
       final read = PersonDate.fromJson(d);
-      if (read.month < 1 || read.month > 12) return null;
-      if (read.day < 1 || read.day > 31) return null;
+      final month = read.month, day = read.day;
+      if (month == null || day == null) return read;
+      if (month < 1 || month > 12) return null;
+      if (day < 1 || day > 31) return null;
       return read;
     } on Object {
       return null;
@@ -161,19 +162,17 @@ List<PersonImport> parsePeople(String text) {
   }
 
   double place(Object? v) => v is num && v.isFinite ? v.toDouble() : 0;
-  return (
-    ref,
-    Person(
-      id: ref,
-      name: name.trim(),
-      gender: Gender.fromId(json['gender'] as String?),
-      birthday: date(json['birthday']),
-      deceased: json['deceased'] == true,
-      diedOn: date(json['diedOn']),
-      highlighted: json['highlighted'] == true,
-      inDates: json['inDates'] != false,
-      x: place(json['x']),
-      y: place(json['y']),
-    ),
+  final person = Person(
+    id: ref,
+    name: name is String ? name.trim() : '',
+    gender: Gender.fromId(json['gender'] as String?),
+    birthday: date(json['birthday']),
+    deceased: json['deceased'] == true,
+    diedOn: date(json['diedOn']),
+    highlighted: json['highlighted'] == true,
+    inDates: json['inDates'] != false,
+    x: place(json['x']),
+    y: place(json['y']),
   );
+  return person.worthKeeping ? (ref, person) : null;
 }

@@ -45,8 +45,10 @@ class PeopleNotifier extends StateNotifier<PeopleBook> {
     final dateId = person.dateId;
     final existing =
         dateId == null ? null : _ref.read(datesProvider).byId(dateId);
-    // None, or kept out of Dates: no date for it there.
-    if (birthday == null || !person.inDates) {
+    final day = birthday?.day, month = birthday?.month;
+    // None (or only its year known), or kept out of Dates: no date for it
+    // there.
+    if (birthday == null || day == null || month == null || !person.inDates) {
       if (existing != null) _dates.delete(existing.id);
       return dateId == null ? person : person.copyWith(dateId: () => null);
     }
@@ -55,16 +57,16 @@ class PeopleNotifier extends StateNotifier<PeopleBook> {
               id: generateId(),
               title: '',
               type: DateType.birthday,
-              day: birthday.day,
-              month: birthday.month,
+              day: day,
+              month: month,
               // Reminded as a birthday made in Dates is.
               reminders: DateReminder.defaults,
             ))
         .copyWith(
-      title: person.name.trim(),
+      title: person.shownName.trim(),
       type: DateType.birthday,
-      day: birthday.day,
-      month: birthday.month,
+      day: day,
+      month: month,
       year: () => birthday.year,
       yearly: true,
       personId: () => person.id,

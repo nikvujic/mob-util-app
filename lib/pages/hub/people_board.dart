@@ -535,7 +535,9 @@ class _PersonBox extends StatelessWidget {
           ? ''
           : '${b?.year ?? '?'}–${died ?? '?'}';
     } else {
-      line = age != null ? '$age' : (b == null ? '' : '${b.day}.${b.month}.');
+      line = age != null
+          ? '${p.ageIsAbout ? '~' : ''}$age'
+          : (b == null ? '' : '${b.day}.${b.month}.');
     }
     final birthdayToday =
         !p.deceased && b != null && b.day == now.day && b.month == now.month;
@@ -553,7 +555,7 @@ class _PersonBox extends StatelessWidget {
     // rather than dwarfed; the name still on two lines, so a
     // first and last name are shown whole (only a long one cut short).
     final text = (1 / zoom).clamp(1.0, 1.6);
-    final name = p.deceased ? '† ${p.name}' : p.name;
+    final name = p.deceased ? '† ${p.shownName}' : p.shownName;
     final nameStyle = TextStyle(
       fontSize: 12.5 * text,
       height: 1.15,

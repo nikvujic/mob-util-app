@@ -26,10 +26,10 @@ section 9.
 
 | Field | Notes |
 |---|---|
-| **Name** (needed) | **Required:** the full name. |
-| **Birthday** | **Required:** day, month, and the year if known. Tied to Dates (section 6). |
+| **Name** | **Required:** the full name. **Changed (2.19.0):** needed only if no date of birth or death is known; without one they're shown as *Unnamed*. |
+| **Birthday** | **Required:** day, month, and the year if known; or the year alone (2.19.0). Tied to Dates (section 6). |
 | **Gender** | **Required:** shown as blue or pink. **Decided:** male or female, picked when adding. |
-| **Deceased** | **Required:** a person can be marked deceased. **Decided:** with the date of death (the year at least); the age stops there ("lived to 84"). |
+| **Deceased** | **Required:** a person can be marked deceased. **Decided:** with the date of death (the year at least); the age stops there ("lived to 84"; "about 84" if only a year is known of either date). |
 | **Highlighted** | **Required:** important people stand out (section 4.2). |
 | **Note** | **Required:** free text; shown in the panel, never on the board. |
 | **Relations** | **Required:** to other people (section 5). |
@@ -174,12 +174,15 @@ section 9.
   yearly** can't: they come from the person (the title is their name) and
   show a line saying "From People: edit it there". So there's one
   birthday, and People is where it's changed.
+- **Decided (2.19.0):** a birthday that's a year alone isn't in Dates; making
+  a full one a year alone takes it out, asked first.
 - **Proposed:** a deceased person's birthday stays in Dates (the icon
   greyed), unless it's removed from the person.
 
 ## 7. Data
 
-- **Proposed:** `people.json` (version 1): each person
+- **Proposed:** `people.json` (version 2: a date may be `{year}` alone, a
+  name empty): each person
   `{id, name, birthday: {day, month, year?}, gender, deceased, diedOn?,
   highlighted, note, x, y, dateId?}`, the relations as their own list
   `{id, kind, from, to, former?, label?}` (one entry per relation, never

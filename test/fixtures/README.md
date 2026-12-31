@@ -210,3 +210,8 @@ app still reads every version, so an update can never lose existing data.
   palpitations and a note at 21:30; pulse 48 alone on 23 Dec 13:00; 185/121
   alone on 24 Dec 00:00 (local times without a zone).
 - `v35/backup-plain.zip` — backup (version 35) with them and a note.
+- `v36/storage/people.json` — People (people.json version 2): Stevan
+  (born 1931, died 2015: years alone), his partner with no name (died 4
+  Feb 1988) and their son Marko (12 Mar 1958, kept out of Dates).
+- `v36/backup-plain.zip` — backup (version 36) with them (and v35's
+  other data).

@@ -98,7 +98,7 @@ class _PersonNotePageState extends ConsumerState<PersonNotePage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final name = ref.watch(
-        peopleProvider.select((b) => b.byId(widget.personId)?.name ?? ''));
+        peopleProvider.select((b) => b.byId(widget.personId)?.shownName ?? ''));
     final clearance = BottomActions.contentClearance +
         BottomActions.aboveClearance +
         (_formatOpen ? FormatBar.height + 8 : 0);

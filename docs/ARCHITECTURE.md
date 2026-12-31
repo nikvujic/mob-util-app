@@ -977,8 +977,8 @@ again.
 
 ## People
 
-`models/people.dart`: `Person` (a `PersonDate` birthday, deceased with
-`diedOn`, highlighted, note, the box's middle `x`/`y` in board units,
+`models/people.dart`: `Person` (a `PersonDate` birthday, which may be
+a year alone, deceased with `diedOn`, highlighted, note, the box's middle `x`/`y` in board units,
 `dateId` its birthday's date), `Relation` (`parent` from → to, `partner`
 maybe `former`, `sibling`, `other` with a `label`), `PeopleBook` with the
 rules (`whyNot`, `isAncestor`, `familyOf` over family relations) and the

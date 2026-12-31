@@ -56,7 +56,7 @@ import 'package:the_app/models/todo_item.dart';
 ///     <app documents>/data/packing.json
 ///         {"version": 2, "sections": [...], "lists": [...]}
 ///     <app documents>/data/people.json
-///         {"version": 1, "people": [...], "relations": [...], "view": {...}}
+///         {"version": 2, "people": [...], "relations": [...], "view": {...}}
 ///     <app documents>/data/heart.json {"version": 1, "readings": [...]}
 ///     <app documents>/data/notifications.json
 ///         {"version": 1, "scheduled": [...], "clearedAt": …}
@@ -154,8 +154,9 @@ class AppStorage {
   ///.
   static const packingFormatVersion = 2;
 
-  /// Version of `people.json`. History: 1 = first format.
-  static const peopleFormatVersion = 1;
+  /// Version of `people.json`. History: 1 = first format; 2 = a birthday
+  /// or a date of death may be a year alone, and a name empty.
+  static const peopleFormatVersion = 2;
 
   /// Version of `heart.json`. History: 1 = first format.
   static const heartFormatVersion = 1;
